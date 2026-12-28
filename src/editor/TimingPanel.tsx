@@ -35,7 +35,7 @@ function Problems({ standard }: { standard: Standard }) {
   if (!problems.length) return null
   return (
     <ul role="status" className="space-y-1 rounded-md border border-change p-2 text-xs">
-      {problems.map((p) => <li key={p} className="flex gap-1.5"><TriangleAlert size={13} className="mt-0.5 shrink-0 text-change" aria-hidden />{p}</li>)}
+      {problems.map((p) => <li key={p.kind} className="flex gap-1.5"><TriangleAlert size={13} className="mt-0.5 shrink-0 text-change" aria-hidden />{p.text}</li>)}
     </ul>
   )
 }

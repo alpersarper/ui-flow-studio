@@ -94,4 +94,11 @@ describe('guards', () => {
     store().undo()
     expect(project()).toBe(before)
   })
+
+  it('reopens decisions from files that never recorded what they were made for', () => {
+    const old = sampleProject()
+    expect(old.screens[1]!.decisions.empty).not.toHaveProperty('decidedFor')
+    store().loadProject(old)
+    expect(project().screens[1]!.decisions.empty).toHaveProperty('decidedFor', ['det-payments'])
+  })
 })

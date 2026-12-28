@@ -164,3 +164,15 @@ test('leaving right after an edit warns until it is stored', async ({ page }) =>
   await page.getByRole('button', { name: 'Packet', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Goal' })).toHaveValue('Typed and not left yet')
 })
+
+test('a half-written decision survives a reload', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Edit Refund form' }).click()
+  await page.getByRole('button', { name: 'Write our own for Offline' }).click()
+  await page.getByRole('textbox', { name: 'What happens instead' }).fill('Queue the refund')
+  await page.reload()
+  await page.getByRole('button', { name: 'Edit Refund form' }).click()
+  await expect(page.getByTestId('state-offline')).toContainText('Unsaved draft')
+  await page.getByRole('button', { name: 'Write our own for Offline' }).click()
+  await expect(page.getByRole('textbox', { name: 'What happens instead' })).toHaveValue('Queue the refund')
+})

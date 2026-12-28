@@ -157,3 +157,116 @@ izinli bir buton eklenince (P2-4) araç yanlışlıkla yeşil gösteriyor. Bu ü
 **Kanıtlanmamış olan:** Listenin geliştiriciye yeni bir şey söyleyip söylemediği. "Use standard for all" düğmesi, okumadan
 geçmeyi en kolay yol yapıyor; `docs/features/mvp.md` bunu zaten yanılma işareti sayıyor. Geçmiş bir feature'la yapılacak
 15 dakikalık sınama, yeni özellikten önce gelmeli.
+
+## İkinci tur
+
+İncelenen kod: `9020c09`. Bütün P1 ve P2 tekrarlarını ve P3 1-10'u yeniden koştum (`r2a.mjs`, `r2b.mjs`, `r2c.mjs`, `r2d.mjs`).
+Tip denetimi temiz; 69 birim testi ve dev sunucusuna karşı 36 e2e testi geçti. Production build'i yine çalıştırmadım.
+
+**Açık kalan:** P1: 0 · P2: 3 (P2-5'in bir parçası, Y2-1, Y2-2) · yeni P3: 7
+
+### Bulguların durumu
+
+| Bulgu | Durum | Kanıt |
+| --- | --- | --- |
+| P1-1 Devralınan karar | Kapandı, yeni verilen kararlar için | ItemList eklenince Empty ve Offline "Undecided", kabulde BLOCKED. Eski kararlar için Y2-1 |
+| P1-2 İki sekme | Kapandı | A 8 ekranla kaydetti, B "Not saving" oldu. B'nin düzenlemesi depoya gitmedi; Reload sonrası 8 ekran geldi ve B yine kaydetti |
+| P2-1 Open | Kapandı | "Undo, back to the previous project" çıkıyor; editör açıkken üç undo ile eski proje döndü ve kaydedildi |
+| P2-2 Yenilemede kayıp | Kapandı | Hemen yenilemede 8/8 korundu; yazılmakta olan Goal metni uyarıyla birlikte kaydedildi |
+| P2-3 Okunamayan proje | Kapandı | Uyarı, Download it ve Discard it var. Köşe durum: Y2-3 |
+| P2-4 Reddedilen veri | Kapandı | Neden iki parçayı da söylüyor, tablo "You do not have access" gösteriyor |
+| P2-5 Süre çelişkileri | **Kısmen açık** | Aşağıda |
+| P2-6 "Hepsi kararlı" | Kapandı | README ve Packet uyarısı "4 other points" diyor; component'ten çıkan koşulsuz ok artık yalnızca ölçüt. Üst çubuk hâlâ yeşil, ama yalnızca state'leri sayıyor |
+| P2-7 Backspace | Kapandı | Panel düğmesinden sonra 4 element 4 kaldı. Tuvalde silince "Deleted … Undo" çıkıyor |
+| P2-8 Yarım karar | Kapandı | Escape ve Back to board sonrası metin duruyor, "Unsaved draft" görünüyor. Yenileme için Y2-2 |
+| P2-9 `traits` eksik | Kapandı | Dosya anlaşılır hatayla reddediliyor; boş `traits` ile "30 states before, 12 now" ve Undo import |
+| P2-10 Odak | Kapandı | Karardan sonra odak sıradaki kararsız state'te, toplu karardan sonra sayaçta |
+| P3-1 İyimser güncelleme | Kapandı | Oynatmada "Submitting undecided" görünüyor |
+| P3-2 İlk yüklemede offline | Oynatıcıda kapandı | "Nothing to show offline". Paketin standart metni ilk yükleme için hâlâ bir şey demiyor |
+| P3-3 Decide now | Kapandı | Timeout kartına odaklanıyor |
+| P3-4 Radio'da Cmd+Z | Kapandı | Geri alıyor |
+| P3-5 Boş ad | Kapandı | Undo adımı yok, eski ad geri geliyor |
+| P3-6 Yinelenen id | Kapandı | Element id'sinde "Two items share the same id" hatasını gördüm; ok ve component denetimi koddan |
+| P3-7 Uzun görüntü | Kapandı | Oranı 4'ü aşan reddediliyor. 390×2000 telefon görüntüsü de reddediliyor; mobil ekipler için sınır dar |
+| P3-8 Görüntü pakette yok | Kapandı | Zip'te `screens/` var, dosya imzaları doğru. Kalem çizimleri hâlâ yok ve `spec.md` bunu söylüyor |
+| P3-9 CLAUDE.md ihlalleri | Kapandı | Kayıt ve dosya hatalarında kırmızı yok, `window.confirm` kalkmış |
+| P3-10 New standardı siliyor | Kapandı | 7 s timeout korundu |
+
+### Hâlâ açık: P2-5, imkânsız ölçüt onay kutusu olarak duruyor
+- **Tekrar:** Timeout 2 s, slow 3 s, 0 retry; bütün state'ler standart.
+- **Kanıt:** `spec.md` artık "can never appear" diye açık karar yazıyor. `acceptance.md` ise aynı Slow için `[ ]` satırını
+  koruyor ve başında "Every checkbox must pass" diyor. Loading 5 s, slow 3 s için de aynısı Loading satırında oluyor.
+  Yuvarlama, özel metin ve atlanan state çelişkileri kapandı.
+- **Yer:** `src/core/packet.ts:249` (`acceptanceScreen`), `:59`.
+- **En küçük düzeltme:** `standardProblems` hangi state'i etkilediğini de döndürsün; o satır BLOCKED'a gitsin.
+
+### Yeni bulgular
+
+#### Y2-1 (P2). Bu değişiklikten önce verilmiş kararlar hiç yeniden açılmıyor
+- **Tekrar:** `decidedFor` alanı olmayan özel Empty ve atlanmış Offline kararı içeren bir proje dosyası aç, ItemList ekle.
+- **Kanıt:** "All 10 states decided". Yani P1-1, eski kayıtlarda ve eski dosyalarda aynen sürüyor.
+- **Yer:** `src/core/analyze.ts:43`: alan yoksa karar her şeyi kapsıyor sayılıyor.
+- **En küçük düzeltme:** Proje açılırken alanı olmayan `custom` ve `skipped` kararlara o anki `elementIds` yazılsın;
+  örnek projede yapılanın aynısı (`src/sample/index.ts:106-110`).
+
+#### Y2-2 (P2). Yarım yazılmış karar sayfa yenilenince uyarısız kayboluyor
+- **Tekrar:** "Write our own" ile metin yaz, kaydetmeden sayfayı yenile.
+- **Kanıt:** Uyarı çıkmadı, taslak yok. Diğer metin alanları artık korunuyor; en çok düşünülen metin korunmuyor.
+- **Yer:** `src/editor/drafts.ts:7` (yalnızca bellekte), `src/store/persistence.ts:69-77`.
+- **En küçük düzeltme:** Taslakları `sessionStorage`'da tut.
+
+#### Y2-3 (P3). İkinci okunamayan proje birincinin üzerine yazılıyor
+Uyarı "It is kept, not deleted" diyor; ikinci bozuk kayıttan sonra yalnızca ikincisi inebiliyor. `src/store/persistence.ts:30`.
+Düzeltme: anahtara zaman ekle ya da uyarı duruyorken üzerine yazma.
+
+#### Y2-4 (P3). Bozuk ya da büyük SVG içeren proje dosyası Packet görünümünü tamamen boşaltıyor
+`data:image/svg+xml,<svg width="100%"/>` "URI malformed", base64 olmayan yaklaşık 240 KB SVG "Maximum call stack size exceeded"
+veriyor ve sayfa bomboş kalıyor. Uygulamadan yüklenen görüntüler yeniden kodlandığı için etkilenmiyor. Ekran id'si `../../x`
+olan dosya da pakete `screens/../../x.png` yolunu yazıyor. `src/core/packet.ts` içindeki `screenshotPath`, `toBase64` ve
+`screenshotFile`. Düzeltme: çözülemeyen görüntüyü atla ve açık nokta olarak yaz, base64'ü parça parça üret, dosya adını temizle.
+
+#### Y2-5 (P3). Kaydedilemeyen değişiklikle ayrılırken uyarı yok
+"Not saved" ve "Not saving" durumlarında düzenleyip yenileyince dialog çıkmıyor, değişiklik gidiyor. Ekranda uyarı durduğu için
+P3. `src/store/persistence.ts:71`: `failed` ve düzenleme yapılmış `conflict` durumunda da `preventDefault`.
+
+#### Y2-6 (P3). Eski katalogda "Not found" hiç çıkmıyor ve New bunu taşıyor
+Önceki sürümde kaydedilen projenin DetailCard'ında `record` yok; New kataloğu koruduğu için sonraki projelere de geçiyor.
+`src/model/catalog.ts:17`, `src/store/project-store.ts:8-11`. Düzeltme: README'ye not düş ya da "Starter kit" kataloğunu açılışta yenile.
+
+#### Y2-7 (P3). Taslaklar proje id'sine bağlı, örnek projenin id'si sabit
+Sample yeniden açılınca eski taslak "Unsaved draft" olarak görünüyor. Farklı id'li projeye sızmıyor. `src/editor/StatesPanel.tsx:112`.
+
+#### Y2-8 (P3). Slow, timeout'un 1 ms altındaysa "the data arrives" tablosu Timeout ile bitiyor
+Slow 9999 ms, timeout 10000 ms: başlık "arrives after 10 s", son satır "10 s: Timeout". `src/core/packet.ts` içindeki `const slow`.
+Düzeltme: `Math.round` yerine `Math.floor`.
+
+#### Y2-9 (P3). Paketi uygulayacak ajan içeriği tahmin etmek zorunda
+Örnek paketi yeniden okudum; kapsam ve state'ler net, 14 kararsız state üç yerde de aynı. Eksik kalanlar:
+- Refund form'un alanları, Payments satırının içeriği ve doğrulama kuralları yok; `fields` ve `items` zorunlu prop. Bu eksik
+  "Open decisions"da da geçmiyor, README ise "everything needed" diyor.
+- `components.md` DangerButton için "Irreversible action" ve zorunlu `onConfirm` yazıyor; bu ekranda yalnızca form açıyor.
+  Değiştirilen davranış yalnızca `flow.json`'daki `traits` alanında ve notta görünüyor.
+- Slow ve Timeout kararsızken zaman çizelgesi "Slow message appears" ve "Gave up after 2 attempts" diye anlatıyor.
+
+En küçük düzeltme: `new` ve `change` veri/form component'inin notu boşsa "içeriği yazılmamış" açık noktası ekle.
+
+### Düzeltmelerde aradım, sorun bulmadım
+
+- `decidedFor`: çoğaltma kararı yeniden açıyor, kopyayı silmek ve undo eski karara döndürüyor. Intent'i Removed yapıp geri almak
+  kararı bozmuyor. Başka elemente trait eklemek yeniden açıyor. "Still applies" yeni elementi de kapsıyor. Toplu standart düğmesi
+  yazılmış karara dokunmuyor.
+- `standard` kararı yeni component'te açılmıyor; bu bilinçli (karar 11) ve makul.
+- Bekleyen kayıt yokken yenileme uyarı çıkarmıyor.
+- İki sekme aynı anda kaydedince ikisi de "Not saving" oluyor. Depoda biri kalıyor, diğeri indirilebiliyor; sessiz kayıp yok.
+- Editör açıkken proje değişimini geri almak yanlış projeye yazmıyor. Redo editörü kendiliğinden yeniden açıyor; zararsız.
+
+### Karar
+
+Teslimi engelleyen bir şey kalmadı. "Kararlı" sözü yeni projelerde artık güvenilir; Y2-1 kapanınca eski projelerde de öyle olur.
+En zayıf nokta artık doğruluk değil, kanıt: listenin gerçek bir feature'da yeni bir şey söylediği hâlâ sınanmadı.
+
+### Operator notu (ikinci turdan sonra)
+Kapatıldı: P2-5'in kalanı, Y2-1, Y2-2, Y2-3, Y2-4, Y2-5, Y2-7, Y2-8 ve Y2-9'un ilk iki maddesi. Bu son düzeltmeleri inceleyici
+yeniden sınamadı. P2-5, Y2-1, Y2-2 ve Y2-4 için regresyon testi var; diğerleri yalnızca mevcut testlerle koşuldu.
+Açık bırakıldı: Y2-6 (yayımlanmış eski sürüm yok), zaman çizelgesi notlarının kararsız state'i kesin dille anlatması, uzun telefon
+görüntülerinin reddi.

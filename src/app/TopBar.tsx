@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { projectCoverage } from '@/core'
 import { projectSchema, type Project } from '@/model'
 import { sampleProject } from '@/sample'
-import { discardUnreadable, emptyProject, useProjectStore, useSaveStatus, useUiStore, type View } from '@/store'
+import { discardUnreadable, emptyProject, reloadStored, useProjectStore, useSaveStatus, useUiStore, type View } from '@/store'
 import { CommitInput } from '@/ui/CommitField'
 import { downloadBlob, slug } from './download'
 
@@ -102,14 +102,14 @@ export function TopBar() {
         <Banner alert>
           <span className="min-w-0 flex-1">This project was changed in another tab. This tab no longer saves, so that work is safe. Reload to continue from it, or download this copy first.</span>
           <button type="button" className="btn" onClick={downloadProject}>Download this copy</button>
-          <button type="button" className="btn-primary" onClick={() => window.location.reload()}>Reload</button>
+          <button type="button" className="btn-primary" onClick={reloadStored}>Reload</button>
         </Banner>
       )}
-      {unreadable !== undefined && (
+      {unreadable.length > 0 && (
         <Banner alert>
-          <span className="min-w-0 flex-1">A saved project could not be read by this version. It is kept, not deleted.</span>
-          <button type="button" className="btn" onClick={() => downloadBlob(new Blob([JSON.stringify(unreadable, null, 2)], { type: 'application/json' }), 'unreadable-project.json')}>Download it</button>
-          <button type="button" className="btn" onClick={() => void discardUnreadable()}>Discard it</button>
+          <span className="min-w-0 flex-1">{unreadable.length === 1 ? 'A saved project' : `${unreadable.length} saved projects`} could not be read by this version. Nothing was deleted.</span>
+          <button type="button" className="btn" onClick={() => downloadBlob(new Blob([JSON.stringify(unreadable, null, 2)], { type: 'application/json' }), 'unreadable-projects.json')}>Download</button>
+          <button type="button" className="btn" onClick={() => void discardUnreadable()}>Discard</button>
         </Banner>
       )}
       {error && (

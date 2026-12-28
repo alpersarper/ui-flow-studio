@@ -56,7 +56,13 @@ function gaps(project: Project, m: Model): string[] {
   for (const s of m.screens) {
     if (!liveComponents(s.screen).length) out.push(`${s.title}: no components are placed, so no states could be derived.`)
     if (!s.screen.purpose.trim()) out.push(`${s.title}: the purpose is not written.`)
-    if (s.reqs.some((r) => r.kind === 'loading')) out.push(...standardProblems(s.standard).map((x) => `${s.title}: ${x}`))
+    if (s.reqs.some((r) => r.kind === 'loading')) out.push(...standardProblems(s.standard).map((x) => `${s.title}: ${x.text}`))
+    for (const e of liveComponents(s.screen)) {
+      const traits = effectiveTraits(e, project.catalog)
+      const hasContent = traits.includes('loads-data') || traits.includes('user-input')
+      if (e.intent !== 'existing' && hasContent && !e.note.trim()) out.push(`${s.title}: nothing says what ${m.elementName(e)} contains. Which fields or columns?`)
+    }
+    if (s.screen.screenshot && !screenshotFile(s).length) out.push(`${s.title}: its screenshot could not be read, so it is not in this packet.`)
     if (s.screen.deviation && !s.screen.deviation.reason.trim()) out.push(`${s.title}: deviates from the timing standard without a reason.`)
   }
   for (const l of m.links) {
@@ -98,7 +104,7 @@ function specScreen(project: Project, m: Model, s: ScreenInfo): string {
     section('Notes', notes),
     section('Navigation', m.links.filter((l) => l.source === s).map((l) => `${l.from} goes to ${l.target.title}. Condition: ${oneLine(l.link.condition) || (l.element ? 'always' : 'not written')}.`)),
     pens > 0 && `${pens} freehand ${pens === 1 ? 'mark is' : 'marks are'} drawn on the board and not included here.`,
-    s.screen.screenshot !== undefined && `Screenshot of the screen today: \`${screenshotPath(s)}\`.`,
+    screenshotFile(s).length > 0 && `Screenshot of the screen today: \`${screenshotPath(s)}\`.`,
   ]).trimEnd()
 }
 
@@ -168,7 +174,7 @@ function stateScreen(s: ScreenInfo): string {
   })
   const loads = reqs.some((r) => r.kind === 'loading')
   // Slow but successful: between the slow threshold and the timeout.
-  const slow = Math.round((Math.min(standard.slowAfterMs, standard.timeoutMs) + standard.timeoutMs) / 2) - (standard.slowAfterMs >= standard.timeoutMs ? 1 : 0)
+  const slow = Math.floor((Math.min(standard.slowAfterMs, standard.timeoutMs) + standard.timeoutMs) / 2) - (standard.slowAfterMs >= standard.timeoutMs ? 1 : 0)
   return doc([
     `## ${s.title}`,
     deviation && changed.length > 0 && `Deviates from the standard. Reason: ${orMissing(deviation.reason)}\n\n${list(changed)}`,
@@ -197,7 +203,7 @@ function components(project: Project, m: Model): string {
       `## ${c.name}`,
       `Import from ${code(c.importPath || 'unknown path')}.${c.description ? ` ${oneLine(c.description)}.` : ''}`,
       c.props.length ? table(['Prop', 'Type', 'Required'], c.props.map((p) => [code(p.name), code(p.type), p.required ? 'Yes' : 'No'])) : 'No props listed.',
-      `Used on:\n\n${list(uses.filter((u) => u.e.componentId === c.id && u.e.intent !== 'remove').map((u) => `${u.s.title}: ${oneLine(u.e.label) || c.name} (${u.e.intent})`))}`,
+      `Used on:\n\n${list(uses.filter((u) => u.e.componentId === c.id && u.e.intent !== 'remove').map((u) => `${u.s.title}: ${oneLine(u.e.label) || c.name} (${u.e.intent})${u.e.traits ? `. Differs from the catalog here: ${u.e.traits.join(', ') || 'no special behaviour'}` : ''}`))}`,
     ]).trimEnd()),
     removed.length > 0 && `## Marked for removal\n\n${list(removed.map((u) => `${u.s.title}: ${m.elementName(u.e)}`))}`,
     unused.length > 0 && `## Also in the catalog, not placed on any screen\n\n${unused.map((c) => c.name).join(', ')}`,
@@ -241,7 +247,9 @@ function acceptanceScreen(m: Model, s: ScreenInfo): string {
   for (const r of s.reqs) {
     const decision = r.decision
     const label = STATE_LABELS[r.kind]
-    if (!decision) blocked.push(`BLOCKED, ${label}: undecided. ${r.reason}`)
+    const unreachable = standardProblems(s.standard).find((x) => x.kind === r.kind)
+    if (unreachable && decision?.status === 'standard') blocked.push(`BLOCKED, ${label}: ${unreachable.text}`)
+    else if (!decision) blocked.push(`BLOCKED, ${label}: undecided. ${r.reason}`)
     else if (decision.status === 'skipped') skipped.push(`${label}: ${oneLine(decision.reason)}`)
     else {
       const what = [...new Set(s.screen.elements.flatMap((e) => (e.kind === 'component' && r.elementIds.includes(e.id) ? [oneLine(e.label) || m.componentName(e)] : [])))].join(', ')
@@ -275,7 +283,7 @@ const acceptance = (m: Model) => doc([
 function readme(project: Project, m: Model): string {
   const missing = missingCount(m)
   const other = gaps(project, m).length
-  const shots = m.screens.filter((s) => s.screen.screenshot).length
+  const shots = m.screens.flatMap(screenshotFile).length
   return doc([
     `# Build packet: ${orMissing(project.name)}`,
     'This folder is everything needed to implement the feature. Read the files in this order:',
@@ -306,13 +314,17 @@ export const packetGaps = (project: Project): number => gaps(project, read(proje
 
 const IMAGE = /^data:(image\/[\w.+-]+)(?:;charset=[\w-]+)?(;base64)?,(.*)$/s
 const imageType = (dataUrl: string) => IMAGE.exec(dataUrl)?.[1] ?? 'image/png'
-const screenshotPath = (s: ScreenInfo) => `screens/${s.screen.id}.${imageType(s.screen.screenshot!).replace('image/', '').replace('svg+xml', 'svg').replace('jpeg', 'jpg')}`
-const toBase64 = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)))
+const screenshotPath = (s: ScreenInfo) => `screens/${s.screen.id.replace(/[^\w-]/g, '_')}.${imageType(s.screen.screenshot!).replace('image/', '').replace('svg+xml', 'svg').replace('jpeg', 'jpg')}`
+const toBase64 = (text: string) => btoa(Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join(''))
 
 function screenshotFile(s: ScreenInfo): PacketFile[] {
   const [, mime, base64, data] = IMAGE.exec(s.screen.screenshot ?? '') ?? []
   if (!mime || data === undefined) return []
-  return [{ path: screenshotPath(s), mime, content: base64 ? data : toBase64(decodeURIComponent(data)) }]
+  try {
+    return [{ path: screenshotPath(s), mime, content: base64 ? data : toBase64(decodeURIComponent(data)) }]
+  } catch {
+    return [] // malformed data URL; reported as an open point
+  }
 }
 
 /** Pure: the same project always gives the same files. */

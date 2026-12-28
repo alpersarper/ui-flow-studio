@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { analyzeScreen, defaultStandard } from '@/core'
+import { analyzeScreen, bindDecisions, defaultStandard } from '@/core'
 import { defaultCatalog, type Catalog, type Link, type Project, type Screen, type ScreenElement, type Standard, type StateDecision, type StateKind } from '@/model'
 
 export const newId = () => crypto.randomUUID().slice(0, 8)
@@ -62,8 +62,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       const [next, ...rest] = future
       return next ? { project: next, past: [...past, project], future: rest } : {}
     }),
-    loadProject: (project) => edit(() => project),
-    startWith: (project) => set({ project, past: [], future: [] }),
+    loadProject: (project) => edit(() => bindDecisions(project)),
+    startWith: (project) => set({ project: bindDecisions(project), past: [], future: [] }),
     updateProject: (patch) => edit((p) => ({ ...p, ...patch })),
     updateStandard: (patch) => edit((p) => ({ ...p, standard: { ...p.standard, ...patch } })),
     setCatalog: (catalog) => {

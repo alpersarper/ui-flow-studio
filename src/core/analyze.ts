@@ -104,3 +104,13 @@ export function projectCoverage(project: Project): Coverage {
     { required: 0, decided: 0, missing: 0 },
   )
 }
+
+/** Written decisions from files without `decidedFor` get the elements present now, so later additions reopen them too. */
+export function bindDecisions(project: Project): Project {
+  const screens = project.screens.map((screen) => {
+    const unbound = analyzeScreen(screen, project.catalog).filter((r) => r.decision && r.decision.status !== 'standard' && !r.decision.decidedFor)
+    if (!unbound.length) return screen
+    return { ...screen, decisions: { ...screen.decisions, ...Object.fromEntries(unbound.map((r) => [r.kind, { ...r.decision, decidedFor: r.elementIds }])) } }
+  })
+  return screens.every((s, i) => s === project.screens[i]) ? project : { ...project, screens }
+}

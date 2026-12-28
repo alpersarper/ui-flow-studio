@@ -56,10 +56,10 @@ export function decisionText(kind: StateKind, decision: StateDecision, s: Standa
 }
 
 /** Settings that contradict each other, so a state could never appear as described. */
-export function standardProblems(s: Standard): string[] {
-  const out: string[] = []
+export function standardProblems(s: Standard): { kind: StateKind; text: string }[] {
+  const out: { kind: StateKind; text: string }[] = []
   const givesUpAt = s.timeoutMs * (1 + s.autoRetries)
-  if (s.slowAfterMs >= givesUpAt) out.push(`The slow message (${formatMs(s.slowAfterMs)}) can never appear: loading gives up after ${formatMs(givesUpAt)}.`)
-  if (s.loadingDelayMs >= Math.min(s.slowAfterMs, givesUpAt)) out.push(`The loading UI (${formatMs(s.loadingDelayMs)}) can never appear: ${s.slowAfterMs < givesUpAt ? `the slow message comes first, after ${formatMs(s.slowAfterMs)}` : `loading gives up after ${formatMs(givesUpAt)}`}.`)
+  if (s.slowAfterMs >= givesUpAt) out.push({ kind: 'slow', text: `The slow message (${formatMs(s.slowAfterMs)}) can never appear: loading gives up after ${formatMs(givesUpAt)}.` })
+  if (s.loadingDelayMs >= Math.min(s.slowAfterMs, givesUpAt)) out.push({ kind: 'loading', text: `The loading UI (${formatMs(s.loadingDelayMs)}) can never appear: ${s.slowAfterMs < givesUpAt ? `the slow message comes first, after ${formatMs(s.slowAfterMs)}` : `loading gives up after ${formatMs(givesUpAt)}`}.` })
   return out
 }

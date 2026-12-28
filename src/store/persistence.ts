@@ -11,14 +11,23 @@ const SAVE_DELAY_MS = 150
 export type SaveStatus = 'loading' | 'saved' | 'saving' | 'failed' | 'conflict'
 export const useSaveStatus = create<{
   status: SaveStatus
-  /** A stored project this version could not read. Kept until the user discards it. */
-  unreadable: unknown
-}>(() => ({ status: 'loading', unreadable: undefined }))
+  /** Stored projects this version could not read. Kept until the user discards them. */
+  unreadable: unknown[]
+}>(() => ({ status: 'loading', unreadable: [] }))
 const setStatus = (status: SaveStatus) => useSaveStatus.setState({ status })
 
 export async function discardUnreadable() {
   await del(UNREADABLE_KEY)
-  useSaveStatus.setState({ unreadable: undefined })
+  useSaveStatus.setState({ unreadable: [] })
+}
+
+/** The project in memory differs from the stored one. */
+let unsaved = false
+
+/** The user chose the stored version, so leaving needs no warning. */
+export function reloadStored() {
+  unsaved = false
+  window.location.reload()
 }
 
 /** Loads the saved project, then saves every change. Falls back when nothing usable is stored. */
@@ -27,9 +36,12 @@ export async function startPersistence(fallback: () => Project): Promise<void> {
   try {
     const stored = await get(KEY)
     const parsed = stored === undefined ? null : projectSchema.safeParse(stored)
-    if (parsed && !parsed.success) await set(UNREADABLE_KEY, stored)
-    useSaveStatus.setState({ unreadable: await get(UNREADABLE_KEY) })
+    const kept: unknown[] = (await get(UNREADABLE_KEY)) ?? []
+    if (parsed && !parsed.success) await set(UNREADABLE_KEY, [...kept, stored])
+    useSaveStatus.setState({ unreadable: (await get(UNREADABLE_KEY)) ?? [] })
     startWith(parsed?.success ? parsed.data : fallback())
+    // Store the sample too: its id has to stay the same after a reload.
+    if (!parsed?.success) await set(KEY, useProjectStore.getState().project)
     setStatus('saved')
   } catch {
     startWith(fallback())
@@ -49,8 +61,10 @@ export async function startPersistence(fallback: () => Project): Promise<void> {
   const save = async () => {
     timer = undefined
     writing++
+    const { project } = useProjectStore.getState()
     try {
-      await set(KEY, useProjectStore.getState().project)
+      await set(KEY, project)
+      if (project === useProjectStore.getState().project) unsaved = false
       otherTabs.postMessage('saved')
       if (!timer && writing === 1 && !conflicted()) setStatus('saved')
     } catch {
@@ -60,7 +74,9 @@ export async function startPersistence(fallback: () => Project): Promise<void> {
     }
   }
   useProjectStore.subscribe((state, previous) => {
-    if (state.project === previous.project || conflicted()) return
+    if (state.project === previous.project) return
+    unsaved = true
+    if (conflicted()) return
     setStatus('saving')
     clearTimeout(timer)
     timer = setTimeout(save, SAVE_DELAY_MS)
@@ -68,7 +84,7 @@ export async function startPersistence(fallback: () => Project): Promise<void> {
   // A write started while the page goes away is not guaranteed to finish, so ask the user to wait.
   window.addEventListener('beforeunload', (event) => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur() // commits a half-typed field
-    if (!timer && !writing) return
+    if (!unsaved) return
     if (timer) {
       clearTimeout(timer)
       void save()

@@ -112,6 +112,10 @@ describe('buildPacket', () => {
     const p = sampleProject()
     p.standard = { ...p.standard, timeoutMs: 2000, autoRetries: 0 }
     expect(files(p)['spec.md']).toContain('The slow message (3 s) can never appear')
+    p.screens[1]!.decisions.slow = { status: 'standard' }
+    const slow = files(p)['acceptance.md']!.split('\n').filter((l) => l.includes('Slow') && !l.includes('undecided'))
+    expect(slow.length).toBeGreaterThan(0)
+    expect(slow.every((l) => !l.includes('[ ]') || l.includes('Invoices'))).toBe(true)
   })
 
   it('does not put a standard time next to a custom rule', () => {
@@ -128,5 +132,17 @@ describe('buildPacket', () => {
     expect(packetGaps(p)).toBe(gaps)
     p.links[0]!.sourceElementId = null
     expect(packetGaps(p)).toBe(gaps + 1)
+  })
+
+  it('survives a hostile screenshot and reports it', () => {
+    const p = sampleProject()
+    Object.assign(p.screens[0]!, { id: '../../x', screenshot: 'data:image/svg+xml,<svg width="100%"/>' })
+    p.links = []
+    p.startScreenId = null
+    const f = files(p)
+    expect(Object.keys(f).some((path) => path.startsWith('screens/'))).toBe(false)
+    expect(f['spec.md']).toContain('screenshot could not be read')
+    p.screens[0]!.screenshot = `data:image/svg+xml,${'a'.repeat(300_000)}`
+    expect(Object.keys(files(p))).toContain('screens/______x.svg')
   })
 })

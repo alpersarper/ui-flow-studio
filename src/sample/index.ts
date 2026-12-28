@@ -1,4 +1,3 @@
-import { analyzeScreen } from '@/core/analyze'
 import { defaultStandard } from '@/core/standard'
 import { defaultCatalog, type ComponentElement, type Intent, type Project, type Rect } from '@/model'
 import { invoicesScreenshot } from './screenshot'
@@ -22,9 +21,9 @@ const circle = (cx: number, cy: number, rx: number, ry: number): [number, number
  * undecided on purpose, so the sample shows what the product is for.
  */
 export function sampleProject(): Project {
-  const project: Project = {
+  return {
     schemaVersion: 1,
-    id: 'sample',
+    id: crypto.randomUUID().slice(0, 8), // a fresh copy each time, so drafts from an earlier one do not show up
     name: 'Refund an invoice',
     goal: 'Support agents can refund a paid invoice themselves, in full or in part, without asking engineering.',
     outOfScope: ['Refunding several invoices at once', 'Editing or voiding the invoice', 'Changes to the customer-facing receipt'],
@@ -68,7 +67,7 @@ export function sampleProject(): Project {
           el('det-nav', 'side-nav', 'Main navigation', 'existing', rect(0, 0, 200, 800)),
           el('det-back', 'button', 'Back to invoices', 'existing', rect(232, 32, 170, 44)),
           el('det-card', 'detail-card', 'Invoice summary', 'existing', rect(232, 96, 600, 260)),
-          el('det-payments', 'item-list', 'Payments', 'new', rect(232, 380, 600, 320), 'Charges and earlier refunds, newest first.'),
+          el('det-payments', 'item-list', 'Payments', 'new', rect(232, 380, 600, 320), 'Charges and earlier refunds, newest first. Each row: date, method, amount, status.'),
           // Only opens the form; the irreversible part happens there.
           { ...el('det-refund', 'danger-button', 'Refund', 'new', rect(872, 96, 160, 44), 'Opens the refund form. Hidden without the refund permission.'), traits: ['permissioned'] },
           { kind: 'note', id: 'det-note', text: 'Disable Refund once the invoice is fully refunded.', rect: rect(872, 196, 300, 90) },
@@ -88,7 +87,7 @@ export function sampleProject(): Project {
         position: { x: 1400, y: 0 },
         size: { width: 1280, height: 800 },
         elements: [
-          { ...el('ref-form', 'form', 'Refund amount and reason', 'new', rect(400, 120, 480, 420), 'Amount is prefilled with what is still refundable.'), traits: ['user-input', 'mutates', 'destructive'] },
+          { ...el('ref-form', 'form', 'Refund amount and reason', 'new', rect(400, 120, 480, 420), 'Amount (money, required, prefilled with what is still refundable, never more) and Reason (required, one of: duplicate, returned, billing error, other).'), traits: ['user-input', 'mutates', 'destructive'] },
           el('ref-cancel', 'button', 'Cancel', 'new', rect(400, 564, 140, 44)),
         ],
         decisions: {},
@@ -102,11 +101,4 @@ export function sampleProject(): Project {
       { id: 'l-done', sourceScreenId: 'refund', sourceElementId: 'ref-form', targetScreenId: 'detail', condition: 'The refund was accepted' },
     ],
   }
-  // Same bookkeeping as deciding in the editor, so adding to the sample reopens decisions too.
-  for (const screen of project.screens) {
-    for (const { decision, elementIds } of analyzeScreen(screen, project.catalog)) {
-      if (decision && decision.status !== 'standard') decision.decidedFor = elementIds
-    }
-  }
-  return project
 }
