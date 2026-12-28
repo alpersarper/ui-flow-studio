@@ -62,3 +62,11 @@ describe('reducer', () => {
     expect(sought.playing).toBe(false)
   })
 })
+
+describe('item is gone', () => {
+  it('is offered only when loading a single record', () => {
+    expect(reasons('load', 'detail-card')['not-found']).toBe(true)
+    expect(reasons('load', 'data-table')['not-found']).toBe(false)
+    expect(reasons('submit', 'detail-card', 'form')['not-found']).toBe(false)
+  })
+})

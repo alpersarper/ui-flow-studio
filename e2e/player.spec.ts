@@ -124,3 +124,64 @@ test('deleting the screen being played falls back to the start screen', async ({
   await expect(screenTitle(page)).toHaveText('Invoices')
   await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeDisabled()
 })
+
+const walkState = (page: Page, name: string) => page.getByRole('region', { name: 'Walk every state' }).getByRole('button', { name: new RegExp(`^${name} `) })
+const outcome = (page: Page, name: string) => loadPanel(page).getByRole('radio', { name })
+
+test('a refused load hides the permissioned action and the data', async ({ page }) => {
+  await toDetail(page)
+  await outcome(page, 'No access').check()
+  await expect(stage(page)).toHaveAttribute('data-state', 'unauthorized')
+  await expect(stage(page).getByText('You do not have access')).toHaveCount(2)
+  await expect(stage(page).getByRole('button', { name: 'Refund', exact: true })).toHaveCount(0)
+  await expect(stage(page).getByText('REF-20418')).toHaveCount(0)
+})
+
+test('a refused change keeps what was entered and says so at the form', async ({ page }) => {
+  await toRefundForm(page)
+  await submitPanel(page).getByRole('radio', { name: 'No access' }).check()
+  await sendRefund(page)
+  await expect(stage(page).getByRole('alert')).toHaveText('You do not have permission to do this.')
+  await expect(stage(page).getByText('Charged twice')).toBeVisible()
+  await expect(stage(page).getByText('You do not have access')).toHaveCount(0)
+})
+
+test('offline keeps loaded data, and shows none that never arrived', async ({ page }) => {
+  await toDetail(page)
+  await expect(stage(page)).toHaveAttribute('data-state', 'filled')
+  await outcome(page, 'Offline').check()
+  await expect(stage(page)).toHaveAttribute('data-state', 'offline')
+  await expect(stage(page).getByText('REF-20418')).toBeVisible()
+  // Starting over while still offline: nothing was loaded on this visit.
+  await page.getByRole('button', { name: 'Restart' }).click()
+  await expect(screenTitle(page)).toHaveText('Invoices')
+  await expect(stage(page).getByText('Nothing to show offline')).toBeVisible()
+  await expect(stage(page).getByRole('button', { name: 'Invoice table' })).toHaveCount(0)
+})
+
+test('Decide now opens the editor on the state that was playing', async ({ page }) => {
+  await toDetail(page)
+  await outcome(page, 'Never answers').check()
+  await step(page, /20000 ms.*Timeout/).click()
+  await page.getByRole('button', { name: 'Decide now' }).click()
+  await expect(page.getByTestId('state-timeout').getByRole('button', { pressed: true })).toBeVisible()
+})
+
+test('a deleted item is reported without Retry and leads back', async ({ page }) => {
+  await expect(outcome(page, 'Item is gone')).toBeDisabled()
+  await toDetail(page)
+  await outcome(page, 'Item is gone').check()
+  await expect(stage(page)).toHaveAttribute('data-state', 'not-found')
+  await expect(stage(page).getByText('This item no longer exists')).toBeVisible()
+  await expect(stage(page).getByRole('button', { name: 'Retry' })).toHaveCount(0)
+  await stage(page).getByRole('button', { name: 'Back to the list' }).click()
+  await expect(screenTitle(page)).toHaveText('Invoices')
+})
+
+test('leaving a half filled form asks first', async ({ page }) => {
+  await toRefundForm(page)
+  await walkState(page, 'Unsaved changes').click()
+  await expect(stage(page).getByRole('group', { name: 'Unsaved changes' })).toBeVisible()
+  await stage(page).getByRole('button', { name: 'Stay' }).click()
+  await expect(stage(page)).toHaveAttribute('data-state', 'filled')
+})

@@ -17,7 +17,7 @@ export function StateList({ player }: { player: Player }) {
       {!requirements.length && <p className="text-muted">Nothing is placed on this screen.</p>}
       <ul className="mt-1">
         {requirements.map((r) => {
-          const s = STATUS[r.status]
+          const s = r.previous ? { ...STATUS.missing, text: 'Check again' } : STATUS[r.status]
           const pinned = state.pinned === r.kind
           return (
             <li key={r.kind}>

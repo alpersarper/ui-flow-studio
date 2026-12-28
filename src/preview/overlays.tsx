@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, WifiOff } from 'lucide-react'
+import { CircleAlert, CircleCheck, Lock, WifiOff } from 'lucide-react'
 import type { NoteElement, PenElement, Rect } from '@/model'
 import { ActionChip } from './pieces'
 
@@ -42,10 +42,10 @@ export function IntentOutline({ intent, rect }: { intent: 'new' | 'change'; rect
   )
 }
 
-export function OfflineBanner() {
+export function OfflineBanner({ hasData }: { hasData: boolean }) {
   return (
     <p className="absolute inset-x-0 top-0 z-30 flex h-9 items-center justify-center gap-2 bg-ink px-3 text-[13px] font-medium text-white">
-      <WifiOff size={15} className="shrink-0" aria-hidden /><span className="truncate">You are offline. You can read, but changes cannot be sent.</span>
+      <WifiOff size={15} className="shrink-0" aria-hidden /><span className="truncate">You are offline. {hasData ? 'You can read, but changes cannot be sent.' : 'Connect to load this screen.'}</span>
     </p>
   )
 }
@@ -60,15 +60,33 @@ export function Toast({ ok }: { ok: boolean }) {
   )
 }
 
-export function ConfirmDialog({ action, onConfirm, onCancel }: { action: string; onConfirm?: () => void; onCancel?: () => void }) {
+/** Refusal of a change, shown at the component that sent it. */
+export function Denied({ rect, screen }: { rect: Rect; screen: { width: number } }) {
+  const inside = rect.height >= 120
+  const fromRight = rect.x + rect.width / 2 > screen.width / 2
+  return (
+    <div className="pointer-events-none absolute z-30" style={at(rect)}>
+      <p
+        role="alert" className={`absolute flex w-max max-w-[360px] items-center gap-2 rounded-lg bg-ink px-3 py-2 font-medium text-white shadow-lg ${fromRight ? 'right-0' : 'left-0'}`}
+        style={inside ? { bottom: 56 } : { top: rect.height + 8 }}
+      >
+        <Lock size={16} className="shrink-0" aria-hidden />You do not have permission to do this.
+      </p>
+    </div>
+  )
+}
+
+interface DialogProps { name: string; title: string; detail: string; stay: string; go: string; onStay?: () => void; onGo?: () => void }
+
+export function Dialog({ name, title, detail, stay, go, onStay, onGo }: DialogProps) {
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-ink/45 p-4">
-      <div role="group" aria-label={`Confirm: ${action}`} className="w-[400px] max-w-full rounded-xl bg-surface p-5 shadow-xl">
-        <p className="line-clamp-2 text-base font-semibold">{action}?</p>
-        <p className="mt-1 text-[13px] text-muted">This cannot be undone.</p>
+      <div role="group" aria-label={name} className="w-[400px] max-w-full rounded-xl bg-surface p-5 shadow-xl">
+        <p className="line-clamp-2 text-base font-semibold">{title}</p>
+        <p className="mt-1 text-[13px] text-muted">{detail}</p>
         <p className="mt-4 flex min-w-0 justify-end gap-2">
-          <ActionChip onClick={onCancel}>Cancel</ActionChip>
-          <ActionChip onClick={onConfirm} primary>{action}</ActionChip>
+          <ActionChip onClick={onStay}>{stay}</ActionChip>
+          <ActionChip onClick={onGo} primary>{go}</ActionChip>
         </p>
       </div>
     </div>

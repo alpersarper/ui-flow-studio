@@ -1,4 +1,4 @@
-import { Inbox, Lock, SearchX, TriangleAlert, Unplug, type LucideIcon } from 'lucide-react'
+import { FileQuestion, Inbox, Lock, SearchX, TriangleAlert, Unplug, WifiOff, type LucideIcon } from 'lucide-react'
 import type { Archetype } from '@/model'
 import { LONG, NAMES, STATUSES, amount, day, pick, seed } from './content'
 import { ActionChip, Bar, Message, surface } from './pieces'
@@ -11,6 +11,7 @@ export interface DataProps {
   height: number
   mode: Mode
   onRetry?: () => void
+  onBack?: () => void
 }
 
 const rows = (height: number, header: number, row: number) => Math.max(1, Math.floor((height - header) / row))
@@ -134,6 +135,8 @@ function Skeleton({ archetype, width, height }: DataProps) {
 }
 
 const BODIES = { table: Table, list: List, card: Card, stat: Stat, chart: Chart } as const
+/** True when the mode replaces the component with a message. */
+export const isProblem = (mode: Mode) => mode in PROBLEMS
 export const isDataArchetype = (a: Archetype): a is keyof typeof BODIES => a in BODIES
 
 const PROBLEMS: Partial<Record<Mode, { icon: LucideIcon; title: (label: string) => string; detail: string; action: string }>> = {
@@ -142,14 +145,16 @@ const PROBLEMS: Partial<Record<Mode, { icon: LucideIcon; title: (label: string) 
   error: { icon: TriangleAlert, title: (l) => `Could not load ${l.toLowerCase()}`, detail: 'The server returned an error.', action: 'Retry' },
   timeout: { icon: Unplug, title: () => 'The server did not answer', detail: 'We stopped waiting for a response.', action: 'Retry' },
   'partial-error': { icon: TriangleAlert, title: (l) => `${l} did not load`, detail: 'The rest of the screen is up to date.', action: 'Retry' },
+  'not-found': { icon: FileQuestion, title: () => 'This item no longer exists', detail: 'It may have been deleted, or the link is wrong.', action: 'Back to the list' },
+  'offline-empty': { icon: WifiOff, title: () => 'Nothing to show offline', detail: 'This has not been loaded yet.', action: 'Retry' },
   'no-access': { icon: Lock, title: () => 'You do not have access', detail: 'Ask an administrator for permission.', action: '' },
 }
 
 /** Problem states look the same whatever the component is. */
-export function Problem({ mode, label, height, onRetry }: { mode: Mode; label: string; height: number; onRetry?: () => void }) {
+export function Problem({ mode, label, height, onRetry, onBack }: { mode: Mode; label: string; height: number; onRetry?: () => void; onBack?: () => void }) {
   const p = PROBLEMS[mode]
   if (!p) return null
-  const action = p.action && height >= 56 ? <ActionChip onClick={p.action === 'Retry' ? onRetry : undefined}>{p.action}</ActionChip> : undefined
+  const action = p.action && height >= 56 ? <ActionChip onClick={p.action === 'Retry' ? onRetry : p.action === 'Back to the list' ? onBack : undefined}>{p.action}</ActionChip> : undefined
   return <div className={surface}><Message icon={p.icon} title={p.title(label)} detail={p.detail} height={height} action={action} /></div>
 }
 
@@ -157,7 +162,7 @@ export function DataBody(props: DataProps & { archetype: keyof typeof BODIES }) 
   const { mode, label, height } = props
   if (mode === 'pending') return <div className={surface} />
   if (mode === 'skeleton') return <div className={surface} role="img" aria-label={`${label} is loading`}><Skeleton {...props} /></div>
-  if (PROBLEMS[mode]) return <Problem mode={mode} label={label} height={height} onRetry={props.onRetry} />
+  if (PROBLEMS[mode]) return <Problem mode={mode} label={label} height={height} onRetry={props.onRetry} onBack={props.onBack} />
   const Body = BODIES[props.archetype]
   return <div className={surface}><Body {...props} /></div>
 }

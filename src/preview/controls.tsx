@@ -15,6 +15,8 @@ export interface ControlProps {
   /** A mutating action that cannot be used right now. */
   disabled: boolean
   filtered: boolean
+  /** A change that is shown as applied while it is still being sent. */
+  optimistic: boolean
 }
 
 const box = 'flex min-w-0 items-center gap-2 rounded-md border bg-surface px-2.5'
@@ -23,9 +25,13 @@ function Invalid({ children }: { children: ReactNode }) {
   return <p className="flex min-w-0 items-center gap-1 text-xs font-medium text-change"><CircleAlert size={12} className="shrink-0" aria-hidden /><span className="truncate">{children}</span></p>
 }
 
-function Form({ label, width, height, mode, disabled }: ControlProps) {
+const Saving = () => <span className="shrink-0 text-xs text-muted">Saving…</span>
+
+function Form({ label, width, height, mode, disabled, optimistic }: ControlProps) {
   const invalid = mode === 'validation'
-  const busy = mode === 'submitting'
+  const edited = mode === 'edited'
+  const applied = mode === 'submitting' && optimistic
+  const busy = mode === 'submitting' && !optimistic
   const notice = mode === 'submit-error' ? 'Not sent. Your input is still here.' : mode === 'submit-success' ? 'Done.' : null
   const fields = formFields(label)
   const columns = width >= 640 && fields.length > 1 ? 2 : 1
@@ -39,14 +45,17 @@ function Form({ label, width, height, mode, disabled }: ControlProps) {
       <div className="grid min-h-0 flex-1 content-start gap-x-3 gap-y-2 overflow-hidden" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
         {fields.slice(0, count).map(([name, value]) => (
           <div key={name} className="flex min-w-0 flex-col gap-0.5">
-            <span className="truncate text-xs text-muted">{name}</span>
-            <span className={`${box} h-8 text-[13px] ${invalid ? 'border-change' : 'border-line'} ${busy ? 'opacity-55' : ''}`}><span className="truncate">{invalid && name === 'Email' ? 'dana@' : value}</span></span>
+            <span className="truncate text-xs text-muted">{name}{edited && ' · edited'}</span>
+            <span className={`${box} h-8 text-[13px] ${invalid ? 'border-change' : edited ? 'border-accent' : 'border-line'} ${busy ? 'opacity-55' : ''}`}><span className="truncate">{invalid && name === 'Email' ? 'dana@' : edited ? `${value} (new)` : value}</span></span>
             {invalid && <Invalid>{name === 'Email' ? 'Enter a full email address' : `Check the ${name.toLowerCase()}`}</Invalid>}
           </div>
         ))}
       </div>
-      <span className={`inline-flex h-8 shrink-0 items-center gap-1.5 self-end rounded-md bg-ink px-4 text-[13px] font-medium text-white ${disabled || busy ? 'opacity-45' : ''}`}>
+      <span className="flex shrink-0 items-center justify-end gap-2">
+      {applied && <Saving />}
+      <span className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-ink px-4 text-[13px] font-medium text-white ${disabled || busy ? 'opacity-45' : ''}`}>
         {busy && <Spinner />}{busy ? 'Sending…' : submitLabel(label)}
+      </span>
       </span>
     </div>
   )
@@ -56,7 +65,7 @@ function Form({ label, width, height, mode, disabled }: ControlProps) {
 function Field({ archetype, label, height, mode, filtered }: ControlProps) {
   const select = archetype === 'select'
   const invalid = mode === 'validation'
-  const value = mode === 'long' ? LONG : filtered ? (select ? 'Archived' : 'zzz') : mode === 'validation' ? '!!' : ''
+  const value = mode === 'long' ? LONG : filtered ? (select ? 'Archived' : 'zzz') : mode === 'validation' ? '!!' : mode === 'edited' ? (select ? 'Archived' : 'Dana') : ''
   return (
     <div className="flex h-full w-full flex-col justify-center gap-0.5 overflow-hidden">
       <span className={`${box} min-h-0 flex-1 ${invalid ? 'border-change' : 'border-line'}`} style={{ maxHeight: 48 }}>
@@ -69,16 +78,18 @@ function Field({ archetype, label, height, mode, filtered }: ControlProps) {
   )
 }
 
-function Button({ label, mode, traits, disabled }: ControlProps) {
+function Button({ label, mode, traits, disabled, optimistic }: ControlProps) {
   const destructive = traits.includes('destructive')
   const primary = destructive || traits.includes('mutates')
-  const busy = mode === 'submitting'
+  const applied = mode === 'submitting' && optimistic
+  const busy = mode === 'submitting' && !optimistic
   return (
     <span className={`flex h-full w-full items-center justify-center gap-1.5 overflow-hidden rounded-md border px-2 text-[13px] font-medium ${primary ? 'border-ink bg-ink text-white' : 'border-line bg-surface'} ${disabled || busy ? 'opacity-45' : ''}`}>
       {busy ? <Spinner /> : destructive && mode !== 'submit-success' && mode !== 'submit-error' ? <Trash2 size={14} className="shrink-0" aria-hidden /> : null}
       {mode === 'submit-success' && <CircleCheck size={14} className="shrink-0" aria-hidden />}
       {mode === 'submit-error' && <CircleAlert size={14} className="shrink-0" aria-hidden />}
       <span className="truncate">{mode === 'long' ? LONG : label}</span>
+      {applied && <span className="shrink-0 text-xs font-normal opacity-75">Saving…</span>}
     </span>
   )
 }

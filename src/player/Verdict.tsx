@@ -1,11 +1,11 @@
 import { STATE_LABELS, decisionText, type Requirement } from '@/core'
-import { useProjectStore, useUiStore } from '@/store'
+import { openEditor } from '@/editor/focus'
+import { useProjectStore } from '@/store'
 import type { Player } from './usePlayer'
 
 /** What the team has said about the state on screen, or that nobody has. */
 export function Verdict({ player, requirement }: { player: Player; requirement: Requirement | undefined }) {
   const setDecision = useProjectStore((s) => s.setDecision)
-  const editScreen = useUiStore((s) => s.editScreen)
   const { screen, standard } = player
   if (!screen) return null
   if (!requirement) return <p className="text-muted">{player.current === 'pending' ? 'Waiting. The screen has not reacted yet.' : 'No decision is needed for this state.'}</p>
@@ -15,10 +15,13 @@ export function Verdict({ player, requirement }: { player: Player; requirement: 
     return (
       <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <div className="min-w-0 flex-1 basis-64">
-          <p className="font-semibold text-undecided">Nobody has decided what happens here: {name} on {screen.name}</p>
+          <p className="font-semibold text-undecided">
+            {requirement.previous ? 'This needs a second look' : 'Nobody has decided what happens here'}: {name} on {screen.name}
+          </p>
           <p className="text-muted">{requirement.reason}</p>
+          {requirement.previous && <p className="line-clamp-3">Earlier decision: {decisionText(requirement.kind, requirement.previous, standard)}</p>}
         </div>
-        <button type="button" className="btn-primary" onClick={() => editScreen(screen.id)}>Decide now</button>
+        <button type="button" className="btn-primary" onClick={() => openEditor(screen.id, requirement.kind)}>Decide now</button>
         <button type="button" className="btn" onClick={() => setDecision(screen.id, requirement.kind, { status: 'standard' })}>Use standard</button>
       </div>
     )

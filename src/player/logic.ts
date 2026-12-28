@@ -121,6 +121,7 @@ export function outcomeOptions(phase: Phase, requirements: Requirement[]): Outco
     if (phase === 'submit' && outcome !== 'success') {
       if (outcome === 'empty') reason = 'A change has no empty result'
       else if (outcome === 'partial') reason = 'A change succeeds or fails as a whole'
+      else if (outcome === 'not-found') reason = 'Only loading a record can find it gone'
       else reason = outcome === 'forbidden' && !has('unauthorized') ? need![1] : null
     }
     return { outcome, label: LABELS[outcome], reason }

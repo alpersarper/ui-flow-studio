@@ -47,6 +47,9 @@ export function Stage({ player, project, screen, annotations }: { player: Player
       <span className="truncate">{name(l.targetScreenId)}{l.condition && <span className="font-normal text-muted"> when {l.condition}</span>}</span>
     </button>
   )
+  // Walking the list shows the general case; a run knows which change was refused and what had loaded.
+  const deniedId = !state.pinned && run?.phase === 'submit' ? (run.elementId ?? undefined) : undefined
+  const dismissable = state.confirmId || state.pinned === 'confirm' || state.pinned === 'unsaved-changes' || standard.allowCancel
   // Data from the previous attempt stays up while a retry is pending.
   const drawn = current === 'pending' && run?.stale ? 'filled' : current
 
@@ -64,7 +67,9 @@ export function Stage({ player, project, screen, annotations }: { player: Player
             <ScreenPreview
               screen={shown} catalog={project.catalog} state={drawn} slowMessage={standard.slowMessage} width={Math.max(0, width - 10)} showAnnotations={annotations}
               onElementClick={player.click} onRetry={player.retry}
-              onCancel={state.confirmId || state.pinned === 'confirm' || standard.allowCancel ? () => dispatch(state.pinned ? { type: 'pin', state: null } : { type: 'cancel' }) : undefined}
+              onCancel={dismissable ? () => dispatch(state.pinned ? { type: 'pin', state: null } : { type: 'cancel' }) : undefined}
+              onBack={state.trail.length ? () => player.backTo(state.trail.length - 1) : undefined}
+              deniedId={deniedId} optimistic={standard.optimisticUpdates} hasData={!!state.pinned || state.hadData}
             />
           </div>
         </div>

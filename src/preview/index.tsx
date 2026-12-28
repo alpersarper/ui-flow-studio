@@ -4,8 +4,8 @@ import { effectiveTraits, liveComponents } from '@/core'
 import type { Catalog, ComponentElement, NoteElement, PenElement, Screen, StateKind } from '@/model'
 import { ChromeBody } from './chrome'
 import { ControlBody } from './controls'
-import { DataBody, Problem, isDataArchetype } from './data'
-import { ConfirmDialog, IntentOutline, Note, OfflineBanner, PenStrokes, Removed, Toast, at } from './overlays'
+import { DataBody, Problem, isDataArchetype, isProblem } from './data'
+import { Denied, Dialog, IntentOutline, Note, OfflineBanner, PenStrokes, Removed, Toast, at } from './overlays'
 import { ActionChip, surface } from './pieces'
 import { CLICKABLE, elementMode, type ViewContext } from './view'
 
@@ -24,10 +24,19 @@ export interface ScreenPreviewProps {
   onElementClick?: (elementId: string) => void
   onRetry?: () => void
   onCancel?: () => void
+  /** The link back shown for an item that no longer exists. */
+  onBack?: () => void
+  /** 'unauthorized' because this component's change was refused; the data stays. */
+  deniedId?: string
+  /** 'submitting' shows the change as already applied. */
+  optimistic?: boolean
+  /** false = offline before anything was loaded. */
+  hasData?: boolean
 }
 
 export const ScreenPreview = memo(function ScreenPreview({
   screen, catalog, state, slowMessage = 'This is taking longer than usual.', width, showAnnotations = true, onElementClick, onRetry, onCancel,
+  onBack, deniedId, optimistic = false, hasData = true,
 }: ScreenPreviewProps) {
   const { size, screenshot } = screen
   const scale = width / size.width
@@ -36,10 +45,14 @@ export const ScreenPreview = memo(function ScreenPreview({
   const data = live.filter((e) => traits.get(e.id)!.includes('loads-data'))
   const context: ViewContext = {
     state, firstDataId: data[0]?.id, anyData: data.length > 0, anyPermissioned: live.some((e) => traits.get(e.id)!.includes('permissioned')),
+    refused: deniedId !== undefined, hasData,
   }
   // The slow message appears once, where there is most room for it.
   const slowHost = data.toSorted((a, b) => b.rect.width * b.rect.height - a.rect.width * a.rect.height)[0]
   const destructive = live.find((e) => traits.get(e.id)!.includes('destructive'))
+  const denied = state === 'unauthorized' ? live.find((e) => e.id === deniedId) : undefined
+  // A dialog covers the screen, so nothing under it can be reached.
+  const blocked = state === 'confirm' || state === 'unsaved-changes'
 
   const component = (e: ComponentElement) => {
     if (e.intent === 'remove') {
@@ -57,13 +70,11 @@ export const ScreenPreview = memo(function ScreenPreview({
     const transparent = screenshot !== undefined && e.intent === 'existing' && mode === 'normal' && !disabled
     const body = () => {
       if (transparent) return null
-      if (isDataArchetype(archetype)) return <DataBody archetype={archetype} label={e.label} width={w} height={h} mode={mode} onRetry={onRetry} />
+      if (isDataArchetype(archetype)) return <DataBody archetype={archetype} label={e.label} width={w} height={h} mode={mode} onRetry={onRetry} onBack={onBack} />
       if (mode === 'pending' || mode === 'skeleton') return <div className={`${surface} ${mode === 'skeleton' ? 'animate-pulse bg-line' : ''}`} />
-      if (mode === 'error' || mode === 'timeout' || mode === 'partial-error' || mode === 'empty' || mode === 'no-match' || mode === 'no-access') {
-        return <Problem mode={mode} label={e.label} height={h} onRetry={onRetry} />
-      }
+      if (isProblem(mode)) return <Problem mode={mode} label={e.label} height={h} onRetry={onRetry} onBack={onBack} />
       const inner = archetype === 'form' || archetype === 'button' || archetype === 'input' || archetype === 'select'
-        ? <ControlBody archetype={archetype} label={e.label} width={w} height={h} mode={mode} traits={own} disabled={disabled} filtered={state === 'filtered-empty' && own.includes('filterable')} />
+        ? <ControlBody archetype={archetype} label={e.label} width={w} height={h} mode={mode} traits={own} disabled={disabled} filtered={state === 'filtered-empty' && own.includes('filterable')} optimistic={optimistic} />
         : <ChromeBody archetype={archetype} label={e.label} height={h} long={mode === 'long'} />
       return screenshot ? <div className="h-full w-full bg-surface">{inner}</div> : inner
     }
@@ -79,7 +90,7 @@ export const ScreenPreview = memo(function ScreenPreview({
             </div>
           </div>
         )}
-        {onElementClick && CLICKABLE.has(mode) && state !== 'confirm' && (
+        {onElementClick && CLICKABLE.has(mode) && !blocked && (
           <button
             type="button" aria-label={e.label} disabled={disabled} onClick={() => onElementClick(e.id)}
             className="absolute inset-0 z-10 rounded-md enabled:hover:bg-accent/8" style={{ outlineWidth: scale > 0 ? 2 / Math.min(1, scale) : 2 }}
@@ -98,13 +109,18 @@ export const ScreenPreview = memo(function ScreenPreview({
         {showAnnotations && live.map((e) => (e.intent === 'new' || e.intent === 'change' ? <IntentOutline key={e.id} intent={e.intent} rect={e.rect} /> : null))}
         {showAnnotations && visible.filter((e): e is NoteElement => e.kind === 'note').map((n) => <Note key={n.id} note={n} />)}
         {showAnnotations && <PenStrokes strokes={visible.filter((e): e is PenElement => e.kind === 'pen')} size={size} />}
-        {state === 'offline' && <OfflineBanner />}
+        {state === 'offline' && <OfflineBanner hasData={hasData} />}
+        {denied && <Denied rect={denied.rect} screen={size} />}
         {(state === 'submit-error' || state === 'submit-success') && <Toast ok={state === 'submit-success'} />}
         {state === 'confirm' && (
-          <ConfirmDialog
-            action={destructive?.label ?? 'Continue'} onCancel={onCancel}
-            onConfirm={onElementClick && destructive ? () => onElementClick(destructive.id) : undefined}
+          <Dialog
+            name={`Confirm: ${destructive?.label ?? 'Continue'}`} title={`${destructive?.label ?? 'Continue'}?`} detail="This cannot be undone."
+            stay="Cancel" go={destructive?.label ?? 'Continue'} onStay={onCancel}
+            onGo={onElementClick && destructive ? () => onElementClick(destructive.id) : undefined}
           />
+        )}
+        {state === 'unsaved-changes' && (
+          <Dialog name="Unsaved changes" title="Leave without saving?" detail="What you changed will be lost." stay="Stay" go="Leave" onStay={onCancel} onGo={onCancel} />
         )}
       </div>
     </div>

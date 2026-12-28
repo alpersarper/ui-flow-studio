@@ -77,7 +77,7 @@ export function sampleProject(): Project {
           loading: standard,
           error: standard,
           empty: custom('Say "No payments recorded" and disable Refund.'),
-          unauthorized: custom('Without the refund permission, the invoice is readable and the Refund button is not shown.'),
+          unauthorized: custom('Without the refund permission, the invoice is readable and the Refund button is not shown. Without access to the invoice itself, say so and link back to the list.'),
         },
       },
       {
