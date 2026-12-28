@@ -1,6 +1,6 @@
 import { Handle, Position, useConnection, useUpdateNodeInternals, type Node, type NodeProps } from '@xyflow/react'
 import { Check, Minus, Pencil, Play } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState, type KeyboardEvent } from 'react'
 import { analyzeScreen, liveComponents, STATE_LABELS } from '@/core'
 import { openEditor } from '@/editor/focus'
 import { ScreenPreview } from '@/preview'
@@ -18,7 +18,7 @@ const CHIP = {
 }
 
 /** Handles only need to be visible while pointing at the node; they stay mounted so links have an anchor. */
-const HANDLE = 'size-3.5! border-2! border-surface! bg-accent! opacity-0 group-hover:opacity-100'
+const HANDLE = 'size-3.5! border-2! border-surface! bg-accent! opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
 
 export function ScreenNode({ id, selected }: NodeProps<ScreenNodeType>) {
   const screen = useProjectStore((s) => s.project.screens.find((x) => x.id === id))
@@ -29,7 +29,23 @@ export function ScreenNode({ id, selected }: NodeProps<ScreenNodeType>) {
   const updateNodeInternals = useUpdateNodeInternals()
   // Undo can move elements while the node is mounted; the handle anchors must follow.
   useEffect(() => updateNodeInternals(id), [screen?.elements, links, id, updateNodeInternals])
+  /** Keyboard way to link: the handle (element id or SCREEN_HANDLE) whose target is being picked. */
+  const [linking, setLinking] = useState<string | null>(null)
   if (!screen) return null
+
+  const asButton = (handle: string, label: string) => ({
+    role: 'button', tabIndex: 0, title: `Drag to link from ${label}, or press Enter`, 'aria-label': `Link from ${label}`,
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      e.preventDefault()
+      e.stopPropagation()
+      setLinking(handle)
+    },
+  })
+  const link = (targetScreenId: string) => {
+    useProjectStore.getState().addLink({ sourceScreenId: id, sourceElementId: linking === SCREEN_HANDLE ? null : linking, targetScreenId })
+    setLinking(null)
+  }
 
   const requirements = analyzeScreen(screen, catalog)
   const missing = requirements.filter((r) => r.status === 'missing').length
@@ -55,7 +71,7 @@ export function ScreenNode({ id, selected }: NodeProps<ScreenNodeType>) {
           {missing ? `${missing} undecided` : requirements.length ? 'Decided' : 'Empty'}
         </span>
         <button type="button" className="btn nodrag h-7 px-2 text-xs" aria-label={`Edit ${screen.name}`} onClick={() => openEditor(id)}><Pencil size={12} aria-hidden />Edit</button>
-        <Handle type="source" id={SCREEN_HANDLE} position={Position.Right} className={HANDLE} title={`Drag to link from the whole screen ${screen.name}`} />
+        <Handle type="source" id={SCREEN_HANDLE} position={Position.Right} className={HANDLE} {...asButton(SCREEN_HANDLE, `the whole screen ${screen.name}`)} />
       </div>
       <div className="relative border-y border-line" style={{ height: screen.size.height * scale + 2 }}>
         <div className="pointer-events-none overflow-hidden" inert>
@@ -63,12 +79,13 @@ export function ScreenNode({ id, selected }: NodeProps<ScreenNodeType>) {
         </div>
         {sources.map((e) => e.kind === 'component' && (
           <Handle
-            key={e.id} type="source" id={e.id} position={Position.Right} className={`${HANDLE} z-[1]`} title={`Drag to link from ${e.label}`}
+            key={e.id} type="source" id={e.id} position={Position.Right} className={`${HANDLE} z-[1]`} {...asButton(e.id, e.label)}
             data-testid={`source-${e.label}`}
             style={{ left: Math.min(WIDTH, (e.rect.x + e.rect.width) * scale), top: (e.rect.y + e.rect.height / 2) * scale, right: 'auto' }}
           />
         ))}
       </div>
+      {linking && <TargetPicker sourceScreenId={id} onPick={link} onCancel={() => setLinking(null)} />}
       <ul className="flex flex-wrap gap-1 p-2" aria-label={`States of ${screen.name}`}>
         {requirements.map((r) => (
           <li key={r.kind}>
@@ -80,6 +97,18 @@ export function ScreenNode({ id, selected }: NodeProps<ScreenNodeType>) {
         ))}
         {!requirements.length && <li className="text-xs text-muted">No components yet.</li>}
       </ul>
+    </div>
+  )
+}
+
+function TargetPicker({ sourceScreenId, onPick, onCancel }: { sourceScreenId: string; onPick(id: string): void; onCancel(): void }) {
+  const screens = useProjectStore((s) => s.project.screens)
+  const targets = screens.filter((s) => s.id !== sourceScreenId)
+  return (
+    <div role="group" aria-label="Link to" className="nodrag flex flex-wrap items-center gap-1 border-b border-line bg-sunken p-2" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') onCancel() }}>
+      <span className="text-xs font-semibold">{targets.length ? 'Link to' : 'Add another screen first.'}</span>
+      {targets.map((s, i) => <button key={s.id} type="button" autoFocus={i === 0} className="btn h-7 text-xs" onClick={() => onPick(s.id)}>{s.name}</button>)}
+      <button type="button" autoFocus={!targets.length} className="btn h-7 text-xs" onClick={onCancel}>Cancel</button>
     </div>
   )
 }

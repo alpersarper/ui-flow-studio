@@ -36,7 +36,7 @@ export function StatesPanel({ screen, previewState, onPreview }: Props) {
             )}
           </div>
           <ul className="space-y-2">
-            {requirements.map((r) => (
+            {undecidedFirst(requirements).map((r) => (
               <StateCard
                 key={r.kind} screenId={screen.id} requirement={r} decision={r.decision} standard={standard}
                 selected={previewState === r.kind} fresh={fresh.has(r.kind)} onPreview={() => onPreview(r.kind)}
@@ -49,6 +49,8 @@ export function StatesPanel({ screen, previewState, onPreview }: Props) {
     </div>
   )
 }
+
+const undecidedFirst = (all: Requirement[]) => all.toSorted((a, b) => Number(b.status === 'missing') - Number(a.status === 'missing'))
 
 /** States that appeared since the panel opened, so a newly placed component's consequences stand out. */
 function useFresh(requirements: Requirement[]) {
@@ -84,8 +86,8 @@ function StateCard({ screenId, requirement: { kind, reason, status }, decision, 
   const label = STATE_LABELS[kind]
   const open = status === 'missing' || changing
 
-  // Coming from the board or the canvas, the chosen state may be below the fold.
-  useEffect(() => { if (selected) ref.current?.scrollIntoView({ block: 'nearest' }) }, [selected])
+  // A state chosen on the board may be below the fold. Filled is the default, so it must not scroll the list away.
+  useEffect(() => { if (selected && kind !== 'filled') ref.current?.scrollIntoView({ block: 'nearest' }) }, [selected, kind])
 
   const decide = (next: StateDecision | null) => {
     setDecision(screenId, kind, next)
@@ -114,7 +116,8 @@ function StateCard({ screenId, requirement: { kind, reason, status }, decision, 
       {decision && !changing && (
         <div className="mt-2 flex gap-1.5">
           <button type="button" className="btn h-7 text-xs" aria-label={`Change ${label}`} onClick={() => setChanging(true)}>Change</button>
-          <button type="button" className="btn h-7 text-xs" aria-label={`Reopen ${label}`} onClick={() => decide(null)}>Reopen</button>
+          {/* The drawn screen already decides the happy path, so there is nothing to reopen. */}
+          {kind !== 'filled' && <button type="button" className="btn h-7 text-xs" aria-label={`Reopen ${label}`} onClick={() => decide(null)}>Reopen</button>}
         </div>
       )}
 
@@ -122,7 +125,7 @@ function StateCard({ screenId, requirement: { kind, reason, status }, decision, 
         <>
           {status !== 'standard' && <p className="mt-2 rounded-md bg-sunken p-2 text-xs"><span className="font-semibold">Standard: </span>{standardText(kind, standard)}</p>}
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {status !== 'standard' && <button type="button" className="btn-primary h-7 px-2 text-xs" aria-label={`Use standard for ${label}`} onClick={() => decide({ status: 'standard' })}>Use standard</button>}
+            {status !== 'standard' && <button type="button" className="btn h-7 px-2 text-xs" aria-label={`Use standard for ${label}`} onClick={() => decide({ status: 'standard' })}>Use standard</button>}
             <button type="button" className="btn h-7 px-2 text-xs" aria-label={`Write our own for ${label}`} onClick={() => openForm('custom')}>Write our own</button>
             <button type="button" className="btn h-7 px-2 text-xs" aria-label={`${label} is not needed`} onClick={() => openForm('skipped')}>Not needed</button>
             {changing && <button type="button" className="btn h-7 px-2 text-xs" onClick={() => setChanging(false)}>Cancel</button>}

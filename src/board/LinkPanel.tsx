@@ -3,7 +3,7 @@ import type { Link } from '@/model'
 import { useProjectStore } from '@/store'
 import { CommitInput } from '@/ui/CommitField'
 
-export function LinkPanel({ link, onDelete }: { link: Link; onDelete(): void }) {
+export function LinkPanel({ link, autoFocus, onDelete }: { link: Link; autoFocus: boolean; onDelete(): void }) {
   const screens = useProjectStore((s) => s.project.screens)
   const source = screens.find((s) => s.id === link.sourceScreenId)
   const element = source?.elements.find((e) => e.id === link.sourceElementId)
@@ -13,7 +13,7 @@ export function LinkPanel({ link, onDelete }: { link: Link; onDelete(): void }) 
       <label className="min-w-0 flex-1 text-xs">
         <span className="block truncate font-semibold">{from} to {screens.find((s) => s.id === link.targetScreenId)?.name}</span>
         <CommitInput
-          aria-label="Link condition" className="field mt-1 text-sm" placeholder="Condition, e.g. row clicked" value={link.condition}
+          aria-label="Link condition" autoFocus={autoFocus} className="field mt-1 text-sm" placeholder="Condition, e.g. row clicked" value={link.condition}
           onCommit={(condition) => {
             const store = useProjectStore.getState()
             if (store.project.links.some((l) => l.id === link.id)) store.updateLink(link.id, { condition })

@@ -1,22 +1,27 @@
 import '@xyflow/react/dist/style.css'
 import {
   Controls, MarkerType, Panel, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow,
-  type Edge, type EdgeChangeset, type NodeChangeset, type Viewport,
+  type EdgeChangeset, type NodeChangeset, type Viewport,
 } from '@xyflow/react'
 import { ImagePlus, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { imageFiles, readScreenshot } from '@/editor/image'
 import { openEditor } from '@/editor/focus'
 import { isTyping } from '@/editor/typing'
-import type { Link, Screen } from '@/model'
+import type { Link, Project, Screen } from '@/model'
 import { sampleProject } from '@/sample'
 import { useProjectStore } from '@/store'
+import { LinkEdge, type LinkEdgeType } from './LinkEdge'
 import { LinkPanel } from './LinkPanel'
+import { routeLinks } from './routes'
 import { ScreenNode, SCREEN_HANDLE, type ScreenNodeType } from './ScreenNode'
 
+/** Leaves room for the toolbar and for links that run around the outer screens. */
+const FIT_PADDING = { x: '64px', top: '120px', bottom: '48px' } as const
 const nodeTypes = { screen: ScreenNode }
+const edgeTypes = { link: LinkEdge }
 /** The board is unmounted while a screen is edited; keep the user's place. */
-let lastViewport: Viewport | undefined
+let lastView: { projectId: Project['id']; viewport: Viewport } | undefined
 
 // The store owns ids and positions; React Flow owns selection, measured sizes and the drag in progress.
 function toNodes(screens: Screen[], previous: ScreenNodeType[]): ScreenNodeType[] {
@@ -27,12 +32,11 @@ function toNodes(screens: Screen[], previous: ScreenNodeType[]): ScreenNodeType[
   })
 }
 
-const toEdges = (links: Link[], previous: Edge[]): Edge[] => links.map((link) => ({
-  id: link.id, source: link.sourceScreenId, target: link.targetScreenId,
+const toEdges = (links: Link[], previous: LinkEdgeType[]): LinkEdgeType[] => links.map((link) => ({
+  id: link.id, type: 'link', source: link.sourceScreenId, target: link.targetScreenId,
   sourceHandle: link.sourceElementId ?? SCREEN_HANDLE,
-  label: link.condition || undefined, selected: previous.find((e) => e.id === link.id)?.selected,
+  selected: previous.find((e) => e.id === link.id)?.selected,
   markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
-  interactionWidth: 24, labelBgPadding: [6, 4], labelBgBorderRadius: 4,
 }))
 
 export function BoardView() {
@@ -43,9 +47,13 @@ function Board() {
   const project = useProjectStore((s) => s.project)
   const { addScreen, addLink, removeScreen, removeLink, updateScreen, loadProject, undo } = useProjectStore.getState()
   const flow = useReactFlow()
+  /** The view to come back to, if it belongs to this project. */
+  const [restored] = useState(() => (lastView?.projectId === project.id ? lastView.viewport : undefined))
   // Filled from the first render, so the initial fit sees every screen.
   const [nodes, setNodes] = useState(() => toNodes(project.screens, []))
   const [edges, setEdges] = useState(() => toEdges(project.links, []))
+  /** The link picked with the keyboard: its panel takes focus. */
+  const [focusLink, setFocusLink] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** `after` = the project right after the deletion; the message goes away once something else changes. */
   const [deleted, setDeleted] = useState<{ name: string; after: unknown } | null>(null)
@@ -65,14 +73,13 @@ function Board() {
 
   // First visit fits everything; coming back from the editor restores the view.
   const measured = useNodesInitialized()
-  const placed = useRef(lastViewport !== undefined)
+  const placed = useRef(restored !== undefined)
   useEffect(() => {
     if (!measured || placed.current) return
     placed.current = true
-    void flow.fitView({ padding: 0.2, maxZoom: 1 })
+    void flow.fitView({ padding: FIT_PADDING, maxZoom: 1 })
   }, [measured, flow])
-  useEffect(() => () => { if (placed.current) lastViewport = flow.getViewport() }, [])
-
+  
   // A different project (sample, new, opened file) deserves a fresh fit, as soon as its nodes are measured.
   const projectId = useRef(project.id)
   useEffect(() => {
@@ -80,6 +87,23 @@ function Board() {
     projectId.current = project.id
     placed.current = false
   }, [project.id])
+
+  const selectLink = useCallback((id: string, byKeyboard: boolean) => {
+    setFocusLink(byKeyboard ? id : null)
+    setNodes((all) => all.map((n) => (n.selected ? { ...n, selected: false } : n)))
+    setEdges((all) => all.map((e) => ({ ...e, selected: e.id === id })))
+  }, [])
+
+  // Routes follow the nodes, including while one is being dragged.
+  const shownEdges = useMemo(() => {
+    const boxes = nodes.flatMap((n) => (n.measured?.width && n.measured.height ? [{ id: n.id, ...n.position, width: n.measured.width, height: n.measured.height }] : []))
+    const routes = routeLinks(boxes, edges)
+    const name = (id: string) => project.screens.find((s) => s.id === id)?.name ?? ''
+    return edges.map((e) => ({
+      ...e,
+      data: { route: routes.get(e.id), condition: project.links.find((l) => l.id === e.id)?.condition ?? '', name: `from ${name(e.source)} to ${name(e.target)}`, onSelect: selectLink },
+    }))
+  }, [nodes, edges, project.screens, project.links, selectLink])
 
   const selectedNode = nodes.find((n) => n.selected)
   const selectedLink = project.links.find((l) => edges.some((e) => e.selected && e.id === l.id))
@@ -161,10 +185,10 @@ function Board() {
       }}
       onKeyUp={(e) => { if (e.key.startsWith('Arrow') && !isTyping(e.target)) commitPositions(nodes.filter((n) => n.selected)) }}
     >
-      <ReactFlow<ScreenNodeType, Edge>
-        nodes={nodes} edges={edges} nodeTypes={nodeTypes}
+      <ReactFlow<ScreenNodeType, LinkEdgeType>
+        nodes={nodes} edges={shownEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} edgesFocusable={false}
         onNodesChange={(changes: NodeChangeset<ScreenNodeType>) => setNodes((all) => changes.applyTo(all))}
-        onEdgesChange={(changes: EdgeChangeset<Edge>) => setEdges((all) => changes.applyTo(all))}
+        onEdgesChange={(changes: EdgeChangeset<LinkEdgeType>) => setEdges((all) => changes.applyTo(all))}
         onNodeDragStop={(_, node) => commitPositions([node])}
         onNodeDoubleClick={(_, node) => openEditor(node.id)}
         onConnect={({ source, target, sourceHandle }) => {
@@ -172,7 +196,8 @@ function Board() {
         }}
         isValidConnection={(c) => c.source !== c.target}
         deleteKeyCode={null} multiSelectionKeyCode={null} selectionKeyCode={null} zoomOnDoubleClick={false}
-        defaultViewport={lastViewport} fitViewOptions={{ padding: 0.2, maxZoom: 1 }} minZoom={0.15}
+        defaultViewport={restored}
+        onViewportChange={(viewport) => { if (placed.current) lastView = { projectId: project.id, viewport } }} fitViewOptions={{ padding: FIT_PADDING, maxZoom: 1 }} minZoom={0.15}
       >
         <Controls showInteractive={false} className="m-3!" />
         <Panel position="top-left" className="m-3! flex items-center gap-2">
@@ -183,7 +208,7 @@ function Board() {
             <button type="button" className="btn shadow-sm" onClick={deleteSelected}><Trash2 size={15} aria-hidden />Delete {selectedLink ? 'link' : 'screen'}</button>
           )}
         </Panel>
-        {selectedLink && <Panel position="bottom-center" className="mb-4!"><LinkPanel key={selectedLink.id} link={selectedLink} onDelete={deleteSelected} /></Panel>}
+        {selectedLink && <Panel position="bottom-center" className="mb-4!"><LinkPanel key={selectedLink.id} link={selectedLink} autoFocus={focusLink === selectedLink.id} onDelete={deleteSelected} /></Panel>}
         <Panel position="top-center" className="mt-12! space-y-2">
           {error && (
             <div role="alert" className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2 shadow-md">
