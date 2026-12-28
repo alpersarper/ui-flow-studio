@@ -58,10 +58,10 @@ export function analyzeScreen(screen: Screen, catalog: Catalog): Requirement[] {
     need('error', loads, `The request behind ${names(loads)} can fail.`)
     need('timeout', loads, `The request behind ${names(loads)} may never answer.`)
   }
-  if (loads.length || permissioned.length) {
-    need('unauthorized', permissioned.length ? permissioned : loads, permissioned.length ? `Not everyone may use ${names(permissioned)}.` : `The server can refuse access to ${names(loads)}.`)
-  }
-  if (loads.length || mutates.length) need('offline', [...new Set([...loads, ...mutates])], 'The connection can drop while this screen is open.')
+  const server = [...new Set([...loads, ...mutates])]
+  if (permissioned.length) need('unauthorized', permissioned, `Not everyone may use ${names(permissioned)}.`)
+  else if (server.length) need('unauthorized', server, `The server can refuse ${names(server)}.`)
+  if (server.length) need('offline', server, 'The connection can drop while this screen is open.')
   if (inputs.length) need('validation', inputs, `People will enter something ${names(inputs)} cannot accept.`)
   if (destructive.length) need('confirm', destructive, `There is no undo for ${names(destructive)}.`)
   if (mutates.length) {

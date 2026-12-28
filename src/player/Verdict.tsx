@@ -1,0 +1,34 @@
+import { STATE_LABELS, decisionText, type Requirement } from '@/core'
+import { useProjectStore, useUiStore } from '@/store'
+import type { Player } from './usePlayer'
+
+/** What the team has said about the state on screen, or that nobody has. */
+export function Verdict({ player, requirement }: { player: Player; requirement: Requirement | undefined }) {
+  const setDecision = useProjectStore((s) => s.setDecision)
+  const editScreen = useUiStore((s) => s.editScreen)
+  const { screen, standard } = player
+  if (!screen) return null
+  if (!requirement) return <p className="text-muted">{player.current === 'pending' ? 'Waiting. The screen has not reacted yet.' : 'No decision is needed for this state.'}</p>
+  const name = STATE_LABELS[requirement.kind]
+
+  if (requirement.status === 'missing') {
+    return (
+      <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="min-w-0 flex-1 basis-64">
+          <p className="font-semibold text-undecided">Nobody has decided what happens here: {name} on {screen.name}</p>
+          <p className="text-muted">{requirement.reason}</p>
+        </div>
+        <button type="button" className="btn-primary" onClick={() => editScreen(screen.id)}>Decide now</button>
+        <button type="button" className="btn" onClick={() => setDecision(screen.id, requirement.kind, { status: 'standard' })}>Use standard</button>
+      </div>
+    )
+  }
+  const decision = screen.decisions[requirement.kind]
+  if (!decision) return null
+  const kind = decision.status === 'skipped' ? 'skipped' : decision.status === 'custom' ? 'custom decision' : 'team standard'
+  return (
+    <p className="text-muted">
+      <span className="font-medium text-ink">{name}, {kind}:</span> {decisionText(requirement.kind, decision, standard)}
+    </p>
+  )
+}

@@ -71,11 +71,11 @@ describe('guards', () => {
     const custom = project().screens[1]!.decisions.empty
     store().acceptStandard('detail')
     expect(project().screens[1]!.decisions.empty).toBe(custom)
-    expect(projectCoverage(project()).missing).toBe(7)
+    expect(projectCoverage(project()).missing).toBe(8)
   })
 
   it('makes a state undecided again with null', () => {
     store().setDecision('invoices', 'filled', null)
-    expect(projectCoverage(project()).missing).toBe(13)
+    expect(projectCoverage(project()).missing).toBe(14)
   })
 })
