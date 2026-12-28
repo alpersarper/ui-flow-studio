@@ -60,7 +60,7 @@ describe('submit timeline', () => {
 
   it('never retries a change, even with automatic retries on', () => {
     expect(submit(500, 'server-error', { autoRetries: 5 })).toEqual([[0, 'submitting', 1], [500, 'submit-error', 1]])
-    expect(submit(500, 'no-response', { autoRetries: 5 })).toEqual([[0, 'submitting', 1], [10000, 'submit-error', 1]])
+    expect(submit(500, 'no-response', { autoRetries: 5 })).toEqual([[0, 'submitting', 1], [10000, 'submit-timeout', 1]])
   })
 
   it('still passes through submitting when optimistic, then rolls back on failure', () => {
@@ -70,6 +70,6 @@ describe('submit timeline', () => {
 
   it('maps a refusal to "no access" unless the answer never came', () => {
     expect(submit(500, 'forbidden').at(-1)).toEqual([500, 'unauthorized', 1])
-    expect(submit(20000, 'forbidden').at(-1)).toEqual([10000, 'submit-error', 1])
+    expect(submit(20000, 'forbidden').at(-1)).toEqual([10000, 'submit-timeout', 1])
   })
 })

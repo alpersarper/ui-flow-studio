@@ -71,12 +71,12 @@ describe('guards', () => {
     const custom = project().screens[1]!.decisions.empty
     store().acceptStandard('detail')
     expect(project().screens[1]!.decisions.empty).toBe(custom)
-    expect(projectCoverage(project()).missing).toBe(8)
+    expect(projectCoverage(project()).missing).toBe(9)
   })
 
   it('makes a state undecided again with null', () => {
     store().setDecision('invoices', 'loading', null)
-    expect(projectCoverage(project()).missing).toBe(15)
+    expect(projectCoverage(project()).missing).toBe(16)
   })
 
   it('remembers what a written decision was made for, and bulk accept leaves a reopened one alone', () => {

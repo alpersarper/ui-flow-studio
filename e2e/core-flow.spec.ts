@@ -121,7 +121,7 @@ test('a downloaded project opens again unchanged', async ({ page }) => {
   await expect(page.getByTestId('project-coverage')).toHaveCount(0)
   await page.getByTestId('open-project').setInputFiles({ name: 'p.json', mimeType: 'application/json', buffer: await readFile(path) })
   await expect(page.getByRole('textbox', { name: 'Feature name' })).toHaveValue('Refund an invoice')
-  await expect(page.getByTestId('project-coverage')).toHaveText('14 of 30 states undecided')
+  await expect(page.getByTestId('project-coverage')).toHaveText('15 of 31 states undecided')
 })
 
 test('a second tab cannot overwrite newer work', async ({ context }) => {

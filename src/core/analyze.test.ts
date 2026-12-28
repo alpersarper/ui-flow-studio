@@ -20,7 +20,7 @@ describe('analyzeScreen', () => {
     ['loads-data', ['filled', 'loading', 'slow', 'error', 'timeout', 'unauthorized', 'offline']],
     ['collection', ['filled', 'empty']],
     ['filterable', ['filled']],
-    ['mutates', ['filled', 'unauthorized', 'offline', 'submitting', 'submit-error', 'submit-success']],
+    ['mutates', ['filled', 'unauthorized', 'offline', 'submitting', 'submit-error', 'submit-timeout', 'submit-success']],
     ['destructive', ['filled', 'confirm']],
     ['user-input', ['filled', 'validation', 'unsaved-changes']],
     ['record', ['filled', 'not-found']],
@@ -71,9 +71,9 @@ describe('analyzeScreen', () => {
   it('reflects decisions and counts coverage', () => {
     const s = screen([element('b', 'action-button')], { offline: { status: 'skipped', reason: 'r' }, loading: { status: 'standard' } })
     const reqs = analyzeScreen(s, defaultCatalog)
-    expect(reqs.map((r) => r.status)).toEqual(['standard', 'missing', 'skipped', 'missing', 'missing', 'missing'])
+    expect(reqs.map((r) => r.status)).toEqual(['standard', 'missing', 'skipped', 'missing', 'missing', 'missing', 'missing'])
     // The stale "loading" decision is not required and must not count.
-    expect(screenCoverage(s, defaultCatalog)).toEqual({ required: 6, decided: 2, missing: 4 })
+    expect(screenCoverage(s, defaultCatalog)).toEqual({ required: 7, decided: 2, missing: 5 })
   })
 
   it('keeps the sample at one decided, one partial and one undecided screen', () => {

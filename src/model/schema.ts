@@ -32,7 +32,7 @@ export type Catalog = z.infer<typeof catalogSchema>
 
 export const STATE_KINDS = [
   'filled', 'loading', 'slow', 'empty', 'filtered-empty', 'partial', 'long-content', 'error', 'timeout', 'not-found', 'unauthorized', 'offline',
-  'validation', 'unsaved-changes', 'submitting', 'submit-error', 'submit-success', 'confirm',
+  'validation', 'unsaved-changes', 'submitting', 'submit-error', 'submit-timeout', 'submit-success', 'confirm',
 ] as const
 export const stateKindSchema = z.enum(STATE_KINDS)
 export type StateKind = z.infer<typeof stateKindSchema>

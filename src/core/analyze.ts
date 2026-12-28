@@ -87,6 +87,7 @@ export function analyzeScreen(screen: Screen, catalog: Catalog): Requirement[] {
   if (mutates.length) {
     need('submitting', mutates, `The change behind ${names(mutates)} takes time, and people click twice.`)
     need('submit-error', mutates, `The change behind ${names(mutates)} can be rejected.`)
+    need('submit-timeout', mutates, `No answer does not mean it failed: the change behind ${names(mutates)} may have gone through.`)
     need('submit-success', mutates, `People need to know ${names(mutates)} worked.`)
   }
   return out
@@ -113,4 +114,10 @@ export function bindDecisions(project: Project): Project {
     return { ...screen, decisions: { ...screen.decisions, ...Object.fromEntries(unbound.map((r) => [r.kind, { ...r.decision, decidedFor: r.elementIds }])) } }
   })
   return screens.every((s, i) => s === project.screens[i]) ? project : { ...project, screens }
+}
+
+/** Questions people wrote in notes. Only they know the domain, so this is where feature-specific gaps come from. */
+export function screenQuestions(screen: Screen): string[] {
+  const texts = screen.elements.flatMap((e) => (e.kind === 'note' ? [e.text] : e.kind === 'component' && e.intent !== 'remove' ? [e.note] : []))
+  return texts.flatMap((t) => t.match(/[^.!?\n]*\?/g) ?? []).map((q) => q.trim()).filter((q) => q.length > 1)
 }

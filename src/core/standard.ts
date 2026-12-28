@@ -15,7 +15,7 @@ export const defaultStandard: Standard = {
 export const STATE_LABELS: Record<StateKind, string> = {
   filled: 'Filled', loading: 'Loading', slow: 'Slow', empty: 'Empty', 'filtered-empty': 'No matches', partial: 'Partial failure',
   'long-content': 'Long content', error: 'Error', timeout: 'Timeout', 'not-found': 'Not found', unauthorized: 'No access', offline: 'Offline',
-  validation: 'Invalid input', 'unsaved-changes': 'Unsaved changes', submitting: 'Submitting', 'submit-error': 'Submit failed', 'submit-success': 'Submit succeeded', confirm: 'Confirm',
+  validation: 'Invalid input', 'unsaved-changes': 'Unsaved changes', submitting: 'Submitting', 'submit-error': 'Submit failed', 'submit-timeout': 'Outcome unknown', 'submit-success': 'Submit succeeded', confirm: 'Confirm',
 }
 
 export const effectiveStandard = (standard: Standard, screen: Screen): Standard => ({ ...standard, ...screen.deviation?.values })
@@ -45,6 +45,7 @@ export function standardText(kind: StateKind, s: Standard): string {
       ? `Apply the change immediately and roll back if it fails.${s.lockWhileSubmitting ? ' Ignore repeat clicks until it settles.' : ''}`
       : `Show progress on the button.${s.lockWhileSubmitting ? ' Lock it until the request settles.' : ' Allow repeat clicks.'}`
     case 'submit-error': return `Keep everything the user entered, say what went wrong, and let them try again.${s.optimisticUpdates ? ' Roll back the optimistic change.' : ''} Never retry a change automatically.`
+    case 'submit-timeout': return `After ${formatMs(s.timeoutMs)} without an answer, say the outcome is unknown, never that it failed. Check whether the change went through before offering to send it again.`
     case 'submit-success': return 'Confirm briefly and show the updated data.'
   }
 }

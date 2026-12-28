@@ -1,6 +1,6 @@
 import { FilePlus2, FolderOpen, TriangleAlert, Redo2, Save, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { projectCoverage } from '@/core'
+import { projectCoverage, screenQuestions } from '@/core'
 import { projectSchema, type Project } from '@/model'
 import { sampleProject } from '@/sample'
 import { discardUnreadable, emptyProject, reloadStored, useProjectStore, useSaveStatus, useUiStore, type View } from '@/store'
@@ -25,6 +25,7 @@ export function TopBar() {
   const [replaced, setReplaced] = useState<{ text: string; project: Project } | null>(null)
   const canRestore = replaced !== null && replaced.project === project
   const coverage = projectCoverage(project)
+  const questions = project.screens.flatMap(screenQuestions).length
 
   useEffect(() => {
     if (!replaced) return
@@ -81,8 +82,8 @@ export function TopBar() {
           ))}
         </nav>
         {coverage.required > 0 && (
-          <p data-testid="project-coverage" className={`truncate font-medium ${coverage.missing ? 'text-undecided' : 'text-decided'}`}>
-            {coverage.missing ? `${coverage.missing} of ${coverage.required} states undecided` : `All ${coverage.required} states decided`}
+          <p data-testid="project-coverage" className={`truncate font-medium ${coverage.missing + questions ? 'text-undecided' : 'text-decided'}`}>
+            {coverage.missing ? `${coverage.missing} of ${coverage.required} states undecided` : `All ${coverage.required} states decided`}{questions > 0 && `, ${questions} open ${questions === 1 ? 'question' : 'questions'}`}
           </p>
         )}
         <div className="ml-auto flex items-center gap-1.5">

@@ -145,4 +145,15 @@ describe('buildPacket', () => {
     p.screens[0]!.screenshot = `data:image/svg+xml,${'a'.repeat(300_000)}`
     expect(Object.keys(files(p))).toContain('screens/______x.svg')
   })
+
+  it('turns questions in notes and buttons without a purpose into open decisions', () => {
+    const p = sampleProject()
+    const note = p.screens[1]!.elements.find((e) => e.kind === 'note')!
+    Object.assign(note, { text: 'Shown to agents. Does a refund reopen the invoice? Ask finance.' })
+    p.links = p.links.filter((l) => l.id !== 'l-cancel')
+    const f = files(p)
+    expect(f['spec.md']!.split('## Goal')[0]).toContain('Invoice detail: Does a refund reopen the invoice?')
+    expect(f['acceptance.md']).toContain('BLOCKED, open question: Does a refund reopen the invoice?')
+    expect(f['spec.md']).toContain('nothing says what Cancel (Button) does')
+  })
 })

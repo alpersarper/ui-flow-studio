@@ -64,8 +64,8 @@ function submitTimeline({ latencyMs, outcome }: Scenario, s: Standard): Timeline
   const start: TimelineStep = { atMs: 0, state: 'submitting', attempt: 1, note: s.optimisticUpdates ? 'Change shown immediately, request still running' : 'Change sent' }
   return [start, {
     atMs: timesOut ? s.timeoutMs : latencyMs, attempt: 1,
-    state: succeeds ? 'submit-success' : outcome === 'forbidden' && !timesOut ? 'unauthorized' : 'submit-error',
-    note: succeeds ? 'Change confirmed' : `${timesOut ? 'No answer in time' : 'Change rejected'}${s.optimisticUpdates ? ', rolled back' : ''}`,
+    state: succeeds ? 'submit-success' : timesOut ? 'submit-timeout' : outcome === 'forbidden' ? 'unauthorized' : 'submit-error',
+    note: succeeds ? 'Change confirmed' : timesOut ? 'No answer in time, the change may or may not have gone through' : `Change rejected${s.optimisticUpdates ? ', rolled back' : ''}`,
   }]
 }
 

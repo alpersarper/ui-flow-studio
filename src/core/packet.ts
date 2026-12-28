@@ -1,5 +1,5 @@
 import type { ComponentElement, Link, Project, Screen, Standard, StateKind } from '@/model'
-import { analyzeScreen, effectiveTraits, liveComponents, type Requirement } from './analyze'
+import { analyzeScreen, effectiveTraits, liveComponents, screenQuestions, type Requirement } from './analyze'
 import { decisionText, effectiveStandard, formatMs, standardProblems, STATE_LABELS } from './standard'
 import { buildTimeline, type Scenario, type TimelineStep } from './timeline'
 
@@ -57,7 +57,11 @@ function gaps(project: Project, m: Model): string[] {
     if (!liveComponents(s.screen).length) out.push(`${s.title}: no components are placed, so no states could be derived.`)
     if (!s.screen.purpose.trim()) out.push(`${s.title}: the purpose is not written.`)
     if (s.reqs.some((r) => r.kind === 'loading')) out.push(...standardProblems(s.standard).map((x) => `${s.title}: ${x.text}`))
+    out.push(...screenQuestions(s.screen).map((q) => `${s.title}: ${q}`))
     for (const e of liveComponents(s.screen)) {
+      const button = project.catalog.components.find((c) => c.id === e.componentId)?.archetype === 'button'
+      const goes = project.links.some((l) => l.sourceScreenId === s.screen.id && l.sourceElementId === e.id)
+      if (button && e.intent !== 'existing' && !goes && !e.note.trim() && !effectiveTraits(e, project.catalog).includes('mutates')) out.push(`${s.title}: nothing says what ${m.elementName(e)} does.`)
       const traits = effectiveTraits(e, project.catalog)
       const hasContent = traits.includes('loads-data') || traits.includes('user-input')
       if (e.intent !== 'existing' && hasContent && !e.note.trim()) out.push(`${s.title}: nothing says what ${m.elementName(e)} contains. Which fields or columns?`)
@@ -235,7 +239,8 @@ function situation(kind: StateKind, screen: string, what: string, s: Standard, c
     case 'unsaved-changes': return [`the user has changed something in ${what}`, 'they try to leave the screen']
     case 'confirm': return [shown, `the user chooses ${what}`]
     case 'submitting': return [acting, 'the request has not finished']
-    case 'submit-error': return [acting, `the server rejects it or does not answer within ${formatMs(s.timeoutMs)}`]
+    case 'submit-error': return [acting, `the server rejects it`]
+    case 'submit-timeout': return [acting, custom ? 'the server never answers' : `there is no answer within ${formatMs(s.timeoutMs)}`]
     case 'submit-success': return [acting, 'the server confirms it']
   }
 }
@@ -257,6 +262,7 @@ function acceptanceScreen(m: Model, s: ScreenInfo): string {
       criteria.push(`[ ] **${label}.** Given ${given}, when ${when}, then: ${oneLine(decisionText(r.kind, decision, s.standard))}`)
     }
   }
+  blocked.push(...screenQuestions(s.screen).map((q) => `BLOCKED, open question: ${q}`))
   for (const l of m.links.filter((x) => x.source === s)) {
     const condition = oneLine(l.link.condition)
     if (l.element?.intent === 'remove') blocked.push(`BLOCKED, link to ${l.target.title}: its source ${l.from} is marked for removal.`)
