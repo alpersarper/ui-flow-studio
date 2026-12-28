@@ -4,9 +4,10 @@ import { defaultCatalog, type Catalog, type Link, type Project, type Screen, typ
 
 export const newId = () => crypto.randomUUID().slice(0, 8)
 
-export const emptyProject = (): Project => ({
+/** A new feature keeps the team's catalog and standard. */
+export const emptyProject = (team?: Pick<Project, 'catalog' | 'standard'>): Project => ({
   schemaVersion: 1, id: newId(), name: 'Untitled feature', goal: '', outOfScope: [],
-  catalog: defaultCatalog, standard: defaultStandard, screens: [], links: [], startScreenId: null,
+  catalog: team?.catalog ?? defaultCatalog, standard: team?.standard ?? defaultStandard, screens: [], links: [], startScreenId: null,
 })
 
 const HISTORY_LIMIT = 100
@@ -17,8 +18,10 @@ interface ProjectStore {
   future: Project[]
   undo(): void
   redo(): void
-  /** Replaces everything (import, sample, new) and clears history. */
+  /** Replaces everything (import, sample, new). Undo brings the previous project back. */
   loadProject(project: Project): void
+  /** First load: nothing to go back to. */
+  startWith(project: Project): void
   updateProject(patch: Partial<Pick<Project, 'name' | 'goal' | 'outOfScope' | 'startScreenId'>>): void
   updateStandard(patch: Partial<Standard>): void
   /** Throws if a placed component is absent from the new catalog. */
@@ -33,9 +36,9 @@ interface ProjectStore {
   addLink(link: Omit<Link, 'id' | 'condition'> & { condition?: string }): string
   updateLink(id: string, patch: Partial<Pick<Link, 'condition' | 'sourceElementId'>>): void
   removeLink(id: string): void
-  /** null makes the state undecided again. */
+  /** Records which elements the decision was made for. null makes the state undecided again. */
   setDecision(screenId: string, kind: StateKind, decision: StateDecision | null): void
-  /** Accepts the team standard for every undecided state on the screen. */
+  /** Accepts the team standard for every undecided state, except where it would replace an earlier written decision. */
   acceptStandard(screenId: string): void
 }
 
@@ -59,7 +62,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       const [next, ...rest] = future
       return next ? { project: next, past: [...past, project], future: rest } : {}
     }),
-    loadProject: (project) => set({ project, past: [], future: [] }),
+    loadProject: (project) => edit(() => project),
+    startWith: (project) => set({ project, past: [], future: [] }),
     updateProject: (patch) => edit((p) => ({ ...p, ...patch })),
     updateStandard: (patch) => edit((p) => ({ ...p, standard: { ...p.standard, ...patch } })),
     setCatalog: (catalog) => {
@@ -108,7 +112,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     removeLink: (id) => edit((p) => ({ ...p, links: p.links.filter((l) => l.id !== id) })),
     setDecision: (screenId, kind, decision) => editScreen(screenId, (s) => {
       const decisions = { ...s.decisions }
-      if (decision) decisions[kind] = decision
+      const decidedFor = analyzeScreen(s, get().project.catalog).find((r) => r.kind === kind)?.elementIds
+      if (decision) decisions[kind] = decision.status === 'standard' ? decision : { ...decision, decidedFor }
       else delete decisions[kind]
       return { ...s, decisions }
     }),
@@ -118,7 +123,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         if (s.id !== screenId) return s
         const decisions = { ...s.decisions }
         for (const r of analyzeScreen(s, p.catalog)) {
-          if (r.status === 'missing') decisions[r.kind] = { status: 'standard' }
+          if (r.status === 'missing' && !r.previous) decisions[r.kind] = { status: 'standard' }
         }
         return { ...s, decisions }
       }),

@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { projectCoverage } from '@/core'
+import { projectCoverage, screenCoverage } from '@/core'
 import { defaultCatalog, projectSchema } from '@/model'
 import { sampleProject } from '@/sample'
-import { useProjectStore } from './project-store'
+import { emptyProject, useProjectStore } from './project-store'
 
 const store = () => useProjectStore.getState()
 const project = () => store().project
 
-beforeEach(() => store().loadProject(sampleProject()))
+beforeEach(() => store().startWith(sampleProject()))
 
 describe('history', () => {
   it('undoes and redoes one action at a time, and a new edit drops the redo branch', () => {
@@ -30,7 +30,7 @@ describe('history', () => {
     store().redo()
     expect(project()).toBe(before)
     store().updateProject({ name: 'A' })
-    store().loadProject(sampleProject())
+    store().startWith(sampleProject())
     expect(store().past).toEqual([])
   })
 })
@@ -71,11 +71,27 @@ describe('guards', () => {
     const custom = project().screens[1]!.decisions.empty
     store().acceptStandard('detail')
     expect(project().screens[1]!.decisions.empty).toBe(custom)
-    expect(projectCoverage(project()).missing).toBe(7)
+    expect(projectCoverage(project()).missing).toBe(8)
   })
 
   it('makes a state undecided again with null', () => {
     store().setDecision('invoices', 'loading', null)
-    expect(projectCoverage(project()).missing).toBe(13)
+    expect(projectCoverage(project()).missing).toBe(15)
+  })
+
+  it('remembers what a written decision was made for, and bulk accept leaves a reopened one alone', () => {
+    store().setDecision('refund', 'offline', { status: 'skipped', reason: 'Desk use only' })
+    store().addElement('refund', { kind: 'component', id: 'extra', componentId: 'data-table', label: 'Extra', rect: { x: 0, y: 0, width: 10, height: 10 }, intent: 'new', note: '' })
+    store().acceptStandard('refund')
+    expect(project().screens[2]!.decisions.offline).toMatchObject({ status: 'skipped', decidedFor: ['ref-form'] })
+    expect(screenCoverage(project().screens[2]!, project().catalog).missing).toBe(1)
+  })
+
+  it('can undo replacing the whole project', () => {
+    const before = project()
+    store().loadProject(emptyProject(before))
+    expect(project().catalog).toBe(before.catalog)
+    store().undo()
+    expect(project()).toBe(before)
   })
 })

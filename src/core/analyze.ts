@@ -11,6 +11,8 @@ export interface Requirement {
   status: RequirementStatus
   /** Read this instead of screen.decisions: it includes defaults. */
   decision?: StateDecision
+  /** An earlier decision that did not consider everything that now causes this state. */
+  previous?: StateDecision
 }
 
 export interface Coverage { required: number; decided: number; missing: number }
@@ -35,14 +37,19 @@ export function analyzeScreen(screen: Screen, catalog: Catalog): Requirement[] {
   const having = (...traits: Trait[]) => live.filter((e) => traits.every((t) => effectiveTraits(e, catalog).includes(t)))
   const out: Requirement[] = []
   const need = (kind: StateKind, els: ComponentElement[], reason: string) => {
+    const elementIds = els.map((e) => e.id)
     // Drawing the screen is the decision for the happy path, so it never counts as a gap.
-    const decision = screen.decisions[kind] ?? (kind === 'filled' ? { status: 'standard' as const } : undefined)
-    out.push({ kind, reason, elementIds: els.map((e) => e.id), status: decision?.status ?? 'missing', decision })
+    const made = screen.decisions[kind] ?? (kind === 'filled' ? { status: 'standard' as const } : undefined)
+    const added = made && made.status !== 'standard' && made.decidedFor && kind !== 'filled' ? els.filter((e) => !made.decidedFor!.includes(e.id)) : []
+    out.push(added.length
+      ? { kind, elementIds, status: 'missing', previous: made, reason: `${reason} It was decided before ${names(added)} became part of it.` }
+      : { kind, elementIds, status: made?.status ?? 'missing', decision: made, reason })
   }
 
   const loads = having('loads-data')
   const collections = having('collection')
   const filters = having('filterable')
+  const records = having('record')
   const long = having('long-content')
   const inputs = having('user-input')
   const mutates = having('mutates')
@@ -63,10 +70,19 @@ export function analyzeScreen(screen: Screen, catalog: Catalog): Requirement[] {
     need('timeout', loads, `The request behind ${names(loads)} may never answer.`)
   }
   const server = [...new Set([...loads, ...mutates])]
-  if (permissioned.length) need('unauthorized', permissioned, `Not everyone may use ${names(permissioned)}.`)
-  else if (server.length) need('unauthorized', server, `The server can refuse ${names(server)}.`)
+  if (records.length) need('not-found', records, `The record behind ${names(records)} may be deleted, or the link to it may be wrong.`)
+  const refusable = server.filter((e) => !permissioned.includes(e))
+  if (permissioned.length || server.length) {
+    need('unauthorized', [...permissioned, ...refusable], [
+      permissioned.length && `Not everyone may use ${names(permissioned)}.`,
+      refusable.length && `The server can refuse ${names(refusable)}.`,
+    ].filter(Boolean).join(' '))
+  }
   if (server.length) need('offline', server, 'The connection can drop while this screen is open.')
-  if (inputs.length) need('validation', inputs, `People will enter something ${names(inputs)} cannot accept.`)
+  if (inputs.length) {
+    need('validation', inputs, `People will enter something ${names(inputs)} cannot accept.`)
+    need('unsaved-changes', inputs, `People will leave with ${names(inputs)} half filled in.`)
+  }
   if (destructive.length) need('confirm', destructive, `There is no undo for ${names(destructive)}.`)
   if (mutates.length) {
     need('submitting', mutates, `The change behind ${names(mutates)} takes time, and people click twice.`)

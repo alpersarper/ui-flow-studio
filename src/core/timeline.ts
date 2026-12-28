@@ -1,6 +1,6 @@
 import type { Standard, StateKind } from '@/model'
 
-export const OUTCOMES = ['success', 'empty', 'server-error', 'forbidden', 'partial', 'no-response', 'offline'] as const
+export const OUTCOMES = ['success', 'empty', 'not-found', 'server-error', 'forbidden', 'partial', 'no-response', 'offline'] as const
 export type Outcome = (typeof OUTCOMES)[number]
 export type Phase = 'load' | 'submit'
 
@@ -47,7 +47,7 @@ function loadTimeline({ latencyMs, outcome }: Scenario, s: Standard, { hasStaleD
     steps.push({ atMs, state: visible.state, attempt: n, note: `${timesOut ? 'Timed out' : 'Failed'}, automatic retry ${n - 1} of ${s.autoRetries}` })
   }
   const settled: Record<Exclude<Outcome, 'offline'>, StateKind> = {
-    success: 'filled', empty: 'empty', 'server-error': 'error', forbidden: 'unauthorized', partial: 'partial', 'no-response': 'timeout',
+    success: 'filled', empty: 'empty', 'not-found': 'not-found', 'server-error': 'error', forbidden: 'unauthorized', partial: 'partial', 'no-response': 'timeout',
   }
   steps.push({
     atMs: endMs, attempt: attempts,
@@ -60,9 +60,7 @@ function loadTimeline({ latencyMs, outcome }: Scenario, s: Standard, { hasStaleD
 function submitTimeline({ latencyMs, outcome }: Scenario, s: Standard): TimelineStep[] {
   const timesOut = outcome === 'no-response' || latencyMs >= s.timeoutMs
   const succeeds = !timesOut && (outcome === 'success' || outcome === 'empty')
-  const start: TimelineStep = s.optimisticUpdates
-    ? { atMs: 0, state: 'submit-success', attempt: 1, note: 'Change shown immediately, request still running' }
-    : { atMs: 0, state: 'submitting', attempt: 1, note: 'Change sent' }
+  const start: TimelineStep = { atMs: 0, state: 'submitting', attempt: 1, note: s.optimisticUpdates ? 'Change shown immediately, request still running' : 'Change sent' }
   return [start, {
     atMs: timesOut ? s.timeoutMs : latencyMs, attempt: 1,
     state: succeeds ? 'submit-success' : outcome === 'forbidden' && !timesOut ? 'unauthorized' : 'submit-error',

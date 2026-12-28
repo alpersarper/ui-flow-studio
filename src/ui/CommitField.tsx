@@ -10,7 +10,10 @@ function useDraft({ value, onCommit }: Shared) {
   useEffect(() => setDraft(value), [value])
   const commit = () => {
     const { draft: d, value: v, onCommit: save } = latest.current
-    if (d !== v) save(d)
+    if (d === v) return
+    save(d)
+    // If the value was refused, show what is really stored.
+    setTimeout(() => setDraft(latest.current.value))
   }
   // Closing a panel unmounts the field without a blur event.
   useEffect(() => () => commit(), [])

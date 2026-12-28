@@ -1,9 +1,15 @@
 import type { ComponentElement, Link, Project, Screen, Standard, StateKind } from '@/model'
 import { analyzeScreen, effectiveTraits, liveComponents, type Requirement } from './analyze'
-import { decisionText, effectiveStandard, formatMs, STATE_LABELS } from './standard'
+import { decisionText, effectiveStandard, formatMs, standardProblems, STATE_LABELS } from './standard'
 import { buildTimeline, type Scenario, type TimelineStep } from './timeline'
 
-export interface PacketFile { path: string; content: string }
+export interface PacketFile {
+  path: string
+  /** Text, or base64 when `mime` is set. */
+  content: string
+  /** Set for images. */
+  mime?: string
+}
 
 const oneLine = (text: string) => text.trim().replace(/\s*[\r\n]+\s*/g, ' ')
 const orMissing = (text: string) => oneLine(text) || 'Not written.'
@@ -50,12 +56,14 @@ function gaps(project: Project, m: Model): string[] {
   for (const s of m.screens) {
     if (!liveComponents(s.screen).length) out.push(`${s.title}: no components are placed, so no states could be derived.`)
     if (!s.screen.purpose.trim()) out.push(`${s.title}: the purpose is not written.`)
+    if (s.reqs.some((r) => r.kind === 'loading')) out.push(...standardProblems(s.standard).map((x) => `${s.title}: ${x}`))
     if (s.screen.deviation && !s.screen.deviation.reason.trim()) out.push(`${s.title}: deviates from the timing standard without a reason.`)
   }
   for (const l of m.links) {
     const name = `Link from ${l.from} on ${l.source.title} to ${l.target.title}`
     if (l.element?.intent === 'remove') out.push(`${name}: its source is marked for removal. Where should this navigation start?`)
-    else if (!l.link.condition.trim()) out.push(`${name}: no condition is written.`)
+    // From a component the trigger is the click itself; from a whole screen nothing says when it happens.
+    else if (!l.element && !l.link.condition.trim()) out.push(`${name}: nothing says when it happens.`)
   }
   return out
 }
@@ -88,9 +96,9 @@ function specScreen(project: Project, m: Model, s: ScreenInfo): string {
     section('Existing, unchanged (context)', items('existing')),
     !components.length && 'No components are placed on this screen.',
     section('Notes', notes),
-    section('Navigation', m.links.filter((l) => l.source === s).map((l) => `${l.from} goes to ${l.target.title}. Condition: ${orMissing(l.link.condition)}`)),
+    section('Navigation', m.links.filter((l) => l.source === s).map((l) => `${l.from} goes to ${l.target.title}. Condition: ${oneLine(l.link.condition) || (l.element ? 'always' : 'not written')}.`)),
     pens > 0 && `${pens} freehand ${pens === 1 ? 'mark is' : 'marks are'} drawn on the board and not included here.`,
-    s.screen.screenshot !== undefined && 'This is an existing screen. Its screenshot is in the project file, not in this packet.',
+    s.screen.screenshot !== undefined && `Screenshot of the screen today: \`${screenshotPath(s)}\`.`,
   ]).trimEnd()
 }
 
@@ -136,9 +144,9 @@ function timelineTable(s: ScreenInfo, title: string, scenario: Scenario): string
   const status = (state: TimelineStep['state']) => {
     const req = s.reqs.find((r) => r.kind === state)
     if (state === 'pending') return 'No change yet'
-    return `${STATE_LABELS[state]}${req?.status === 'missing' ? ' (UNDECIDED)' : req?.status === 'skipped' ? ' (skipped)' : ''}`
+    return `${STATE_LABELS[state]}${req?.status === 'missing' ? ' (UNDECIDED)' : req?.status === 'skipped' ? ' (skipped, nothing new is shown)' : ''}`
   }
-  const rows = buildTimeline('load', scenario, s.standard).map((t) => [formatMs(t.atMs), status(t.state), String(t.attempt), t.note])
+  const rows = buildTimeline('load', scenario, s.standard).map((t) => [formatMs(t.atMs), status(t.state), String(t.attempt), s.reqs.find((r) => r.kind === t.state)?.status === 'skipped' && t.note.endsWith('appears') ? 'Threshold passed' : t.note])
   return `**${title}**\n\n${table(['At', 'Screen shows', 'Attempt', 'What happens'], rows)}`
 }
 
@@ -159,8 +167,8 @@ function stateScreen(s: ScreenInfo): string {
     return value === undefined ? [] : [`${label}: ${setting(key, value)}`]
   })
   const loads = reqs.some((r) => r.kind === 'loading')
-  // Slow but successful: one second past the slow threshold, still inside the timeout.
-  const slow = Math.max(0, Math.min(standard.slowAfterMs + 1000, standard.timeoutMs - 1))
+  // Slow but successful: between the slow threshold and the timeout.
+  const slow = Math.round((Math.min(standard.slowAfterMs, standard.timeoutMs) + standard.timeoutMs) / 2) - (standard.slowAfterMs >= standard.timeoutMs ? 1 : 0)
   return doc([
     `## ${s.title}`,
     deviation && changed.length > 0 && `Deviates from the standard. Reason: ${orMissing(deviation.reason)}\n\n${list(changed)}`,
@@ -197,7 +205,7 @@ function components(project: Project, m: Model): string {
 }
 
 /** Given and When for one state. The Then is the decision itself. */
-function situation(kind: StateKind, screen: string, what: string, s: Standard): [given: string, when: string] {
+function situation(kind: StateKind, screen: string, what: string, s: Standard, custom: boolean): [given: string, when: string] {
   const attempts = 1 + s.autoRetries
   const open = `the ${screen} screen is loading its data`
   const shown = `the ${screen} screen is open`
@@ -205,17 +213,20 @@ function situation(kind: StateKind, screen: string, what: string, s: Standard): 
   const each = attempts === 1 ? 'the single attempt' : `each of ${attempts} attempts`
   switch (kind) {
     case 'filled': return [shown, 'its content is available']
-    case 'loading': return [open, `no response has arrived after ${formatMs(s.loadingDelayMs)}`]
-    case 'slow': return [open, `no response has arrived after ${formatMs(s.slowAfterMs)}`]
+    // A custom text may carry its own timing, so the standard one must not contradict it.
+    case 'loading': return [open, custom ? 'the response has not arrived yet' : `no response has arrived after ${formatMs(s.loadingDelayMs)}`]
+    case 'slow': return [open, custom ? 'the response takes unusually long' : `no response has arrived after ${formatMs(s.slowAfterMs)}`]
     case 'empty': return [open, `${what} receives zero items`]
     case 'filtered-empty': return [`the ${screen} screen has items`, 'the search or filters match none of them']
     case 'partial': return [open, 'one request fails while another succeeds']
     case 'long-content': return [shown, `${what} receives very long text or very many items`]
     case 'error': return [open, `${each} fails`]
-    case 'timeout': return [open, `${each} gets no response within ${formatMs(s.timeoutMs)}`]
+    case 'timeout': return [open, custom ? 'the response never arrives' : `${each} gets no response within ${formatMs(s.timeoutMs)}`]
+    case 'not-found': return [open, `${what} no longer exists`]
     case 'unauthorized': return [`a user without permission is on the ${screen} screen`, 'the screen is shown or the server refuses the request']
     case 'offline': return [shown, 'the connection is lost']
     case 'validation': return [`the user is filling in ${what}`, 'they submit a value that is not accepted']
+    case 'unsaved-changes': return [`the user has changed something in ${what}`, 'they try to leave the screen']
     case 'confirm': return [shown, `the user chooses ${what}`]
     case 'submitting': return [acting, 'the request has not finished']
     case 'submit-error': return [acting, `the server rejects it or does not answer within ${formatMs(s.timeoutMs)}`]
@@ -234,7 +245,7 @@ function acceptanceScreen(m: Model, s: ScreenInfo): string {
     else if (decision.status === 'skipped') skipped.push(`${label}: ${oneLine(decision.reason)}`)
     else {
       const what = [...new Set(s.screen.elements.flatMap((e) => (e.kind === 'component' && r.elementIds.includes(e.id) ? [oneLine(e.label) || m.componentName(e)] : [])))].join(', ')
-      const [given, when] = situation(r.kind, s.title, what, s.standard)
+      const [given, when] = situation(r.kind, s.title, what, s.standard, decision.status === 'custom')
       criteria.push(`[ ] **${label}.** Given ${given}, when ${when}, then: ${oneLine(decisionText(r.kind, decision, s.standard))}`)
     }
   }
@@ -263,6 +274,8 @@ const acceptance = (m: Model) => doc([
 
 function readme(project: Project, m: Model): string {
   const missing = missingCount(m)
+  const other = gaps(project, m).length
+  const shots = m.screens.filter((s) => s.screen.screenshot).length
   return doc([
     `# Build packet: ${orMissing(project.name)}`,
     'This folder is everything needed to implement the feature. Read the files in this order:',
@@ -272,10 +285,12 @@ function readme(project: Project, m: Model): string {
       '3. `flow.json`: screens, element positions and links as data.',
       '4. `components.md`: the only components to use.',
       '5. `acceptance.md`: the checklist that defines done.',
+      ...(shots ? ['6. `screens/`: how existing screens look today.'] : []),
     ].join('\n'),
     missing > 0
       ? `**${missing} ${missing === 1 ? 'state is' : 'states are'} undecided.** They are listed under "Open decisions" in \`spec.md\`.`
       : 'Every derived state has a decision.',
+    other > 0 && `**${other} other ${other === 1 ? 'point is' : 'points are'} open**, under the same heading.`,
     [
       '## Rules',
       '',
@@ -284,6 +299,20 @@ function readme(project: Project, m: Model): string {
       '- Elements marked `existing` are already in the product: do not rebuild them. Their states in `states.md` still apply.',
     ].join('\n'),
   ])
+}
+
+/** How many open points besides undecided states the packet lists. */
+export const packetGaps = (project: Project): number => gaps(project, read(project)).length
+
+const IMAGE = /^data:(image\/[\w.+-]+)(?:;charset=[\w-]+)?(;base64)?,(.*)$/s
+const imageType = (dataUrl: string) => IMAGE.exec(dataUrl)?.[1] ?? 'image/png'
+const screenshotPath = (s: ScreenInfo) => `screens/${s.screen.id}.${imageType(s.screen.screenshot!).replace('image/', '').replace('svg+xml', 'svg').replace('jpeg', 'jpg')}`
+const toBase64 = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)))
+
+function screenshotFile(s: ScreenInfo): PacketFile[] {
+  const [, mime, base64, data] = IMAGE.exec(s.screen.screenshot ?? '') ?? []
+  if (!mime || data === undefined) return []
+  return [{ path: screenshotPath(s), mime, content: base64 ? data : toBase64(decodeURIComponent(data)) }]
 }
 
 /** Pure: the same project always gives the same files. */
@@ -296,5 +325,6 @@ export function buildPacket(project: Project): PacketFile[] {
     { path: 'states.md', content: states(project, m) },
     { path: 'components.md', content: components(project, m) },
     { path: 'acceptance.md', content: acceptance(m) },
+    ...m.screens.flatMap(screenshotFile),
   ]
 }

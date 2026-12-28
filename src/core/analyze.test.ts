@@ -22,7 +22,8 @@ describe('analyzeScreen', () => {
     ['filterable', ['filled']],
     ['mutates', ['filled', 'unauthorized', 'offline', 'submitting', 'submit-error', 'submit-success']],
     ['destructive', ['filled', 'confirm']],
-    ['user-input', ['filled', 'validation']],
+    ['user-input', ['filled', 'validation', 'unsaved-changes']],
+    ['record', ['filled', 'not-found']],
     ['permissioned', ['filled', 'unauthorized']],
     ['long-content', ['filled', 'long-content']],
   ])('derives the states of the %s trait', (trait, expected) => {
@@ -49,9 +50,22 @@ describe('analyzeScreen', () => {
     expect(kinds(screen([element('a', 'button', { traits: ['mutates'] })]))).toContain('submit-error')
   })
 
-  it('names the permissioned element for "no access" rather than everything that loads', () => {
+  it('asks both who may act and what happens when loading is refused', () => {
     const req = analyzeScreen(screen([element('t', 'data-table'), element('d', 'danger-button')]), defaultCatalog).find((r) => r.kind === 'unauthorized')!
-    expect(req.elementIds).toEqual(['d'])
+    expect(req.elementIds).toEqual(['d', 't'])
+    expect(req.reason).toMatch(/Not everyone.*refuse/)
+  })
+
+  it('reopens a written or skipped decision when a new element causes the state', () => {
+    const table = element('t', 'data-table')
+    const empty = { status: 'custom' as const, description: 'No orders yet', decidedFor: ['t'] }
+    const find = (s: Screen) => analyzeScreen(s, defaultCatalog).find((r) => r.kind === 'empty')!
+    expect(find(screen([table], { empty }))).toMatchObject({ status: 'custom', decision: empty })
+    const reopened = find(screen([table, element('l', 'item-list')], { empty }))
+    expect(reopened).toMatchObject({ status: 'missing', previous: empty })
+    expect(reopened.decision).toBeUndefined()
+    expect(find(screen([table, element('l', 'item-list', { intent: 'remove' })], { empty })).status).toBe('custom')
+    expect(find(screen([table, element('l', 'item-list')], { empty: { status: 'standard' } })).status).toBe('standard')
   })
 
   it('reflects decisions and counts coverage', () => {

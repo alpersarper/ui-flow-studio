@@ -7,7 +7,7 @@ import { CommitInput, CommitTextarea } from '@/ui/CommitField'
 const INTENT_LABELS: Record<Intent, string> = { existing: 'Exists already', new: 'New', change: 'Changes', remove: 'Removed' }
 const TRAIT_LABELS: Record<Trait, string> = {
   'loads-data': 'Loads data', collection: 'Shows a list of items', filterable: 'Filters or searches', mutates: 'Sends a change to the server',
-  destructive: 'Can be destructive', 'user-input': 'Takes user input', permissioned: 'Needs permission', 'long-content': 'Can hold very long content',
+  destructive: 'Can be destructive', 'user-input': 'Takes user input', permissioned: 'Needs permission', record: 'Shows one record', 'long-content': 'Can hold very long content',
 }
 
 interface Props {

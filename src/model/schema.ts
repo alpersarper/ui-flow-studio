@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /** What a component does. State requirements are derived from these, never from its name. */
-export const TRAITS = ['loads-data', 'collection', 'filterable', 'mutates', 'destructive', 'user-input', 'permissioned', 'long-content'] as const
+export const TRAITS = ['loads-data', 'collection', 'filterable', 'mutates', 'destructive', 'user-input', 'permissioned', 'long-content', 'record'] as const
 export const traitSchema = z.enum(TRAITS)
 export type Trait = z.infer<typeof traitSchema>
 
@@ -17,26 +17,34 @@ export const catalogComponentSchema = z.object({
   importPath: z.string(),
   description: z.string().default(''),
   props: z.array(z.object({ name: z.string(), type: z.string(), required: z.boolean().default(false) })).default([]),
-  traits: z.array(traitSchema).default([]),
+  /** Required, may be empty: a catalog that forgets it would silently hide states. */
+  traits: z.array(traitSchema),
   defaultSize: z.object({ width: z.number().positive(), height: z.number().positive() }),
 })
 export type CatalogComponent = z.infer<typeof catalogComponentSchema>
 
-export const catalogSchema = z.object({ name: z.string().min(1), components: z.array(catalogComponentSchema).min(1) })
+export const catalogSchema = z.object({ name: z.string().min(1), components: z.array(catalogComponentSchema).min(1) }).superRefine((c, ctx) => {
+  const ids = c.components.map((x) => x.id)
+  const twice = ids.find((id, i) => ids.indexOf(id) !== i)
+  if (twice) ctx.addIssue({ code: 'custom', message: `Component id "${twice}" is used twice`, path: ['components'] })
+})
 export type Catalog = z.infer<typeof catalogSchema>
 
 export const STATE_KINDS = [
-  'filled', 'loading', 'slow', 'empty', 'filtered-empty', 'partial', 'long-content', 'error', 'timeout', 'unauthorized', 'offline',
-  'validation', 'submitting', 'submit-error', 'submit-success', 'confirm',
+  'filled', 'loading', 'slow', 'empty', 'filtered-empty', 'partial', 'long-content', 'error', 'timeout', 'not-found', 'unauthorized', 'offline',
+  'validation', 'unsaved-changes', 'submitting', 'submit-error', 'submit-success', 'confirm',
 ] as const
 export const stateKindSchema = z.enum(STATE_KINDS)
 export type StateKind = z.infer<typeof stateKindSchema>
 
+/** Elements that caused the state when it was decided. A new cause reopens the decision. */
+const decidedFor = z.array(z.string()).optional()
+
 export const stateDecisionSchema = z.discriminatedUnion('status', [
   /** Follows the team standard. The text is derived, so it changes when the standard does. */
   z.object({ status: z.literal('standard') }),
-  z.object({ status: z.literal('custom'), description: z.string().trim().min(1) }),
-  z.object({ status: z.literal('skipped'), reason: z.string().trim().min(1) }),
+  z.object({ status: z.literal('custom'), description: z.string().trim().min(1), decidedFor }),
+  z.object({ status: z.literal('skipped'), reason: z.string().trim().min(1), decidedFor }),
 ])
 export type StateDecision = z.infer<typeof stateDecisionSchema>
 
@@ -126,7 +134,12 @@ export const projectSchema = z.object({
   startScreenId: z.string().nullable(),
 }).superRefine((p, ctx) => {
   const screens = new Map(p.screens.map((s) => [s.id, s]))
-  if (screens.size !== p.screens.length) ctx.addIssue({ code: 'custom', message: 'Duplicate screen id', path: ['screens'] })
+  const unique = (ids: string[], path: (string | number)[]) => {
+    if (new Set(ids).size !== ids.length) ctx.addIssue({ code: 'custom', message: 'Two items share the same id', path })
+  }
+  unique(p.screens.map((s) => s.id), ['screens'])
+  unique(p.links.map((l) => l.id), ['links'])
+  p.screens.forEach((s, i) => unique(s.elements.map((e) => e.id), ['screens', i, 'elements']))
   const components = new Set(p.catalog.components.map((c) => c.id))
   p.screens.forEach((s, i) => s.elements.forEach((e, j) => {
     if (e.kind === 'component' && !components.has(e.componentId)) {

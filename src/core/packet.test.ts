@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { projectSchema, type Project } from '@/model'
 import { sampleProject } from '@/sample'
 import { analyzeScreen } from './analyze'
-import { buildPacket } from './packet'
+import { buildPacket, packetGaps } from './packet'
 import { STATE_LABELS } from './standard'
 
 const files = (p: Project) => Object.fromEntries(buildPacket(p).map((f) => [f.path, f.content])) as Record<string, string>
@@ -18,9 +18,9 @@ describe('sample project', () => {
 })
 
 describe('buildPacket', () => {
-  it('produces the six files, with parseable flow.json and no screenshot data or pen points', () => {
+  it('produces the six files and the screenshot, with parseable flow.json and no screenshot data or pen points', () => {
     const f = files(sampleProject())
-    expect(Object.keys(f).sort()).toEqual(['README.md', 'acceptance.md', 'components.md', 'flow.json', 'spec.md', 'states.md'])
+    expect(Object.keys(f).sort()).toEqual(['README.md', 'acceptance.md', 'components.md', 'flow.json', 'screens/invoices.svg', 'spec.md', 'states.md'])
     expect(JSON.parse(f['flow.json']!).links).toHaveLength(5)
     expect(f['flow.json']).not.toMatch(/data:image|points|screenshot/)
   })
@@ -100,5 +100,33 @@ describe('buildPacket', () => {
     const flow = JSON.parse(files(p)['flow.json']!)
     expect(flow.links[0].from.screen).toBe('Invoices (invoices)')
     expect(flow.links[0].to.screen).toBe('Invoices (detail)')
+  })
+
+  it('includes a readable screenshot and names it in the spec', () => {
+    const f = files(sampleProject())
+    expect(Buffer.from(f['screens/invoices.svg']!, 'base64').toString()).toContain('<svg')
+    expect(f['spec.md']).toContain('screens/invoices.svg')
+  })
+
+  it('says so when the standard makes a state unreachable', () => {
+    const p = sampleProject()
+    p.standard = { ...p.standard, timeoutMs: 2000, autoRetries: 0 }
+    expect(files(p)['spec.md']).toContain('The slow message (3 s) can never appear')
+  })
+
+  it('does not put a standard time next to a custom rule', () => {
+    const p = sampleProject()
+    p.screens[0]!.decisions.slow = { status: 'custom', description: 'After 8 s, offer to email the result.' }
+    const line = files(p)['acceptance.md']!.split('\n').find((l) => l.includes('email the result'))!
+    expect(line).not.toContain('5 s')
+  })
+
+  it('treats a click without a condition as always, not as an open point', () => {
+    const p = sampleProject()
+    const gaps = packetGaps(p)
+    p.links[0]!.condition = ''
+    expect(packetGaps(p)).toBe(gaps)
+    p.links[0]!.sourceElementId = null
+    expect(packetGaps(p)).toBe(gaps + 1)
   })
 })

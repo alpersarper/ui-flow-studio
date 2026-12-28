@@ -14,7 +14,7 @@ export const defaultCatalog: Catalog = {
   components: [
     c('data-table', 'DataTable', 'table', 760, 320, ['loads-data', 'collection', 'long-content'], 'Rows of records with columns', [['columns', 'ColumnDef[]', true], ['data', 'Row[]', true], ['onRowClick', '(row: Row) => void']]),
     c('item-list', 'ItemList', 'list', 420, 320, ['loads-data', 'collection', 'long-content'], 'Vertical list of items', [['items', 'Item[]', true], ['onSelect', '(item: Item) => void']]),
-    c('detail-card', 'DetailCard', 'card', 420, 240, ['loads-data', 'long-content'], 'Fields of a single record', [['title', 'string', true], ['fields', 'Field[]', true]]),
+    c('detail-card', 'DetailCard', 'card', 420, 240, ['loads-data', 'record', 'long-content'], 'Fields of a single record', [['title', 'string', true], ['fields', 'Field[]', true]]),
     c('stat-tile', 'StatTile', 'stat', 220, 110, ['loads-data'], 'One headline number', [['label', 'string', true], ['value', 'string', true]]),
     c('chart', 'Chart', 'chart', 480, 260, ['loads-data', 'collection'], 'Values over time', [['series', 'Series[]', true]]),
     c('form', 'Form', 'form', 420, 320, ['user-input', 'mutates'], 'Fields with a submit button', [['fields', 'FormField[]', true], ['onSubmit', '(values: Values) => Promise<void>', true]]),

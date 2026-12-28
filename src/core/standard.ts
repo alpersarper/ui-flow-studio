@@ -14,13 +14,13 @@ export const defaultStandard: Standard = {
 
 export const STATE_LABELS: Record<StateKind, string> = {
   filled: 'Filled', loading: 'Loading', slow: 'Slow', empty: 'Empty', 'filtered-empty': 'No matches', partial: 'Partial failure',
-  'long-content': 'Long content', error: 'Error', timeout: 'Timeout', unauthorized: 'No access', offline: 'Offline',
-  validation: 'Invalid input', submitting: 'Submitting', 'submit-error': 'Submit failed', 'submit-success': 'Submit succeeded', confirm: 'Confirm',
+  'long-content': 'Long content', error: 'Error', timeout: 'Timeout', 'not-found': 'Not found', unauthorized: 'No access', offline: 'Offline',
+  validation: 'Invalid input', 'unsaved-changes': 'Unsaved changes', submitting: 'Submitting', 'submit-error': 'Submit failed', 'submit-success': 'Submit succeeded', confirm: 'Confirm',
 }
 
 export const effectiveStandard = (standard: Standard, screen: Screen): Standard => ({ ...standard, ...screen.deviation?.values })
 
-export const formatMs = (ms: number) => (ms < 1000 ? `${ms} ms` : `${Number((ms / 1000).toFixed(2))} s`)
+export const formatMs = (ms: number) => (ms < 1000 ? `${ms} ms` : `${Number((ms / 1000).toFixed(3))} s`)
 
 /** What the team does by default in each state. Pass the effective standard so timings match the screen. */
 export function standardText(kind: StateKind, s: Standard): string {
@@ -35,9 +35,11 @@ export function standardText(kind: StateKind, s: Standard): string {
     case 'long-content': return 'Truncate to one line with the full text on hover. Paginate long collections.'
     case 'error': return `After ${retries}, show an error with a Retry action. ${s.keepStaleOnRetry ? 'Keep earlier data visible while retrying.' : 'Clear earlier data while retrying.'}`
     case 'timeout': return `Give up on an attempt after ${formatMs(s.timeoutMs)}, with ${retries}, then show the timeout message with Retry.`
+    case 'not-found': return 'Say the item no longer exists and link back to the list it came from. Do not offer Retry.'
     case 'unauthorized': return 'Hide actions the user cannot take. If the whole screen is refused, say so and name who can grant access.'
     case 'offline': return 'Show an offline banner, keep loaded data readable, and disable actions that need the server.'
     case 'validation': return 'Validate on submit, then on change. Put the message next to the field and focus the first invalid one.'
+    case 'unsaved-changes': return 'Ask before leaving if anything was changed. Do not ask when nothing was.'
     case 'confirm': return 'Ask for confirmation, name the item affected, and label the button with the action.'
     case 'submitting': return s.optimisticUpdates
       ? `Apply the change immediately and roll back if it fails.${s.lockWhileSubmitting ? ' Ignore repeat clicks until it settles.' : ''}`
@@ -51,4 +53,13 @@ export function standardText(kind: StateKind, s: Standard): string {
 export function decisionText(kind: StateKind, decision: StateDecision, s: Standard): string {
   if (decision.status === 'standard') return standardText(kind, s)
   return decision.status === 'custom' ? decision.description : decision.reason
+}
+
+/** Settings that contradict each other, so a state could never appear as described. */
+export function standardProblems(s: Standard): string[] {
+  const out: string[] = []
+  const givesUpAt = s.timeoutMs * (1 + s.autoRetries)
+  if (s.slowAfterMs >= givesUpAt) out.push(`The slow message (${formatMs(s.slowAfterMs)}) can never appear: loading gives up after ${formatMs(givesUpAt)}.`)
+  if (s.loadingDelayMs >= Math.min(s.slowAfterMs, givesUpAt)) out.push(`The loading UI (${formatMs(s.loadingDelayMs)}) can never appear: ${s.slowAfterMs < givesUpAt ? `the slow message comes first, after ${formatMs(s.slowAfterMs)}` : `loading gives up after ${formatMs(givesUpAt)}`}.`)
+  return out
 }

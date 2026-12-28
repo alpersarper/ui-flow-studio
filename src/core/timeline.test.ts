@@ -63,8 +63,8 @@ describe('submit timeline', () => {
     expect(submit(500, 'no-response', { autoRetries: 5 })).toEqual([[0, 'submitting', 1], [10000, 'submit-error', 1]])
   })
 
-  it('shows success at once when optimistic, then rolls back on failure', () => {
-    expect(submit(500, 'server-error', { optimisticUpdates: true })).toEqual([[0, 'submit-success', 1], [500, 'submit-error', 1]])
+  it('still passes through submitting when optimistic, then rolls back on failure', () => {
+    expect(submit(500, 'server-error', { optimisticUpdates: true })).toEqual([[0, 'submitting', 1], [500, 'submit-error', 1]])
     expect(run(500, 'server-error', { optimisticUpdates: true }, undefined, 'submit').at(-1)!.note).toContain('rolled back')
   })
 

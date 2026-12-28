@@ -98,13 +98,14 @@ export function reducer(state: PlayerState, action: Action): PlayerState {
 export interface OutcomeOption { outcome: Outcome; label: string; /** Set = cannot happen here. */ reason: string | null }
 
 const LABELS: Record<Outcome, string> = {
-  success: 'Works', empty: 'Nothing there', 'server-error': 'Server error', forbidden: 'No access',
+  success: 'Works', empty: 'Nothing there', 'not-found': 'Item is gone', 'server-error': 'Server error', forbidden: 'No access',
   partial: 'Part of it fails', 'no-response': 'Never answers', offline: 'Offline',
 }
 
 const LOAD_NEEDS: Record<Outcome, [StateKind, string] | null> = {
   success: null,
   empty: ['empty', 'No list here that could be empty'],
+  'not-found': ['not-found', 'No single record here'],
   'server-error': ['error', 'Nothing here loads data'],
   forbidden: ['unauthorized', 'Nothing here can be refused'],
   partial: ['partial', 'Needs two parts that load separately'],

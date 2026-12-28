@@ -2,14 +2,14 @@ import JSZip from 'jszip'
 import { Copy, Download } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { downloadBlob, slug } from '@/app/download'
-import { buildPacket, projectCoverage, type PacketFile } from '@/core'
+import { buildPacket, packetGaps, projectCoverage, type PacketFile } from '@/core'
 import { useProjectStore, useUiStore } from '@/store'
 import { CommitTextarea } from '@/ui/CommitField'
 
 async function downloadPacket(name: string, files: PacketFile[]) {
   const zip = new JSZip()
   const root = `feature-${slug(name)}`
-  for (const file of files) zip.file(`${root}/${file.path}`, file.content)
+  for (const file of files) zip.file(`${root}/${file.path}`, file.content, { base64: file.mime !== undefined })
   downloadBlob(await zip.generateAsync({ type: 'blob' }), `${root}.zip`)
 }
 
@@ -22,6 +22,7 @@ export function PacketView() {
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null)
   const file = files.find((f) => f.path === path) ?? files[0]!
   const { missing } = projectCoverage(project)
+  const other = useMemo(() => packetGaps(project), [project])
 
   if (!project.screens.length) {
     return (
@@ -79,15 +80,17 @@ export function PacketView() {
         <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-2">
           <h2 className="mr-auto font-mono font-semibold">{file.path}</h2>
           <p role="status" className={`text-xs ${message?.failed ? 'font-medium' : 'text-muted'}`}>{message?.text}</p>
-          <button type="button" className="btn" onClick={() => void copy()}><Copy size={15} />Copy</button>
+          {!file.mime && <button type="button" className="btn" onClick={() => void copy()}><Copy size={15} />Copy</button>}
           <button type="button" className="btn-primary" onClick={() => void download()}><Download size={15} />Download packet</button>
         </div>
-        {missing > 0 && (
+        {missing + other > 0 && (
           <p className="border-b border-line bg-undecided-soft px-4 py-2 font-medium text-undecided">
-            {missing} {missing === 1 ? 'state is' : 'states are'} undecided. The packet lists {missing === 1 ? 'it' : 'them'} as open decisions in spec.md.
+            {[missing > 0 && `${missing} undecided ${missing === 1 ? 'state' : 'states'}`, other > 0 && `${other} other open ${other === 1 ? 'point' : 'points'}`].filter(Boolean).join(' and ')}. The packet lists them under "Open decisions" in spec.md.
           </p>
         )}
-        <pre key={file.path} tabIndex={0} data-testid="packet-content" className="min-h-0 flex-1 overflow-auto bg-surface p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words">{file.content}</pre>
+        {file.mime
+          ? <div className="min-h-0 flex-1 overflow-auto p-4"><img src={`data:${file.mime};base64,${file.content}`} alt={`Screenshot ${file.path}`} className="max-w-full shadow-md" /></div>
+          : <pre key={file.path} tabIndex={0} data-testid="packet-content" className="min-h-0 flex-1 overflow-auto bg-surface p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words">{file.content}</pre>}
       </section>
     </div>
   )
