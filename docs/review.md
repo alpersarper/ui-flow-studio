@@ -270,3 +270,48 @@ Kapatıldı: P2-5'in kalanı, Y2-1, Y2-2, Y2-3, Y2-4, Y2-5, Y2-7, Y2-8 ve Y2-9'u
 yeniden sınamadı. P2-5, Y2-1, Y2-2 ve Y2-4 için regresyon testi var; diğerleri yalnızca mevcut testlerle koşuldu.
 Açık bırakıldı: Y2-6 (yayımlanmış eski sürüm yok), zaman çizelgesi notlarının kararsız state'i kesin dille anlatması, uzun telefon
 görüntülerinin reddi.
+
+## Üçüncü tur
+
+İncelenen kod: `f68f435`. Tip denetimi temiz, 71 birim ve 38 e2e testi (dev sunucusu) geçti, production build'i derlendi.
+**Açık kalan:** P1: 0 · P2: 2 (Y3-1, Y3-2; ikisini de düzeltmeler getirdi) · yeni P3: 4. Betikler: `r3a.mjs`-`r3d.mjs`.
+
+| Bulgu | Durum | Kanıt |
+| --- | --- | --- |
+| P2-5 kalanı | Kapandı | İmkânsız standart Slow ve Loading artık `[ ]` değil BLOCKED. Özel metinli Slow onay kutusu kalıyor, ama `spec.md` çelişkiyi yazıyor |
+| Y2-1 Eski kararlar | Kapandı | Dosyadan ve depodan açılan eski projede ItemList eklenince Empty ve Offline yeniden açıldı. Köşe durum: açılışta gerekmeyen state'in eski kararı bağlanmıyor |
+| Y2-2 Taslak ve yenileme | Kapandı | İlk açılıştaki örnekte bile taslak ve metni geri geldi; kaydedince temizlendi |
+| Y2-3 İkinci okunamayan proje | Kapandı | İndirilen dosyada ikisi de var. Eski biçim için Y3-3 |
+| Y2-4 Bozuk ya da büyük SVG | Kapandı | Bozuk SVG açık nokta oluyor, 240 KB SVG zip'e giriyor, `../../x` yolu temizleniyor |
+| Y2-5 Kaydedilmeden ayrılma | Kapandı | `failed` ve düzenlenmiş `conflict` uyarıyor; kayıtlıyken, düzenlemesiz çakışmada ve Reload düğmesinde uyarı yok |
+| Y2-7 Örnekte eski taslak | Kapandı | Sample yeniden açılınca taslak görünmüyor |
+| Y2-8 Slow = timeout − 1 ms | Kapandı | Tablo 9,999 s'de Filled ile bitiyor |
+| Y2-9 İçerik tahmini | Kapandı | Notu boş yeni veri/form component'i açık nokta; örnekte alanlar yazılı; trait farkı `components.md`'de; çizelge notları nötr |
+| Uzun telefon görüntüsü | Editörde ve board'da çalışıyor | 390×4680 kabul, 4690 ret. Kaydırılmış tuvalde yerleştirme, sürükleme ve ok tuşu doğru; kesilen kartta oklar altta. Play için Y3-1 |
+
+#### Y3-1 (P2). Uzun ekran Play'de okunmuyor
+- **Tekrar:** 390×4200 ekranı Play'de aç. **Kanıt:** Sahne yaklaşık 40-50 px genişliğinde, kaydırma yok; hiçbir state okunmuyor.
+- **Yer:** `src/player/Stage.tsx:28` hâlâ yüksekliğe sığdırıyor. **Düzeltme:** Tuvaldeki gibi dikey ekranı genişliğe sığdır ve kaydır.
+
+#### Y3-2 (P2). Sample ve eski dosya açılınca "Undo, back to the previous project" çıkmıyor
+- **Tekrar:** New, adı "My work" yap, Sample'a bas. **Kanıt:** Bildirim 0; New ve güncel dosyada 1. Üst çubuktaki Undo işi geri getiriyor.
+- **Yer:** `src/store/project-store.ts:65`: `bindDecisions` yeni nesne üretiyor, `src/app/TopBar.tsx:26` eskisiyle karşılaştırıyor.
+- **Düzeltme:** `replaceWith` içinde yüklemeden sonra store'daki projeyi sakla. P2-1'in düzeltmesi bu yolda geri gitmiş.
+
+#### Y3-3 (P3). Önceki commit'in sakladığı okunamayan proje görünmüyor, yenisi kaybolabiliyor
+`9020c09` tek nesne saklıyordu, kod dizi bekliyor (`src/store/persistence.ts:39-40`): uyarı çıkmıyor. Üstüne yeni bir okunamayan kayıt
+gelirse açılış "Not saved" oluyor ve ilk düzenleme o kaydı eziyor. Yalnızca geliştirme sürümünü kullananlar etkilenir. Düzeltme: `[kept].flat()`.
+
+#### Y3-4 (P3). Büyük telefonların görüntüsü masaüstü sayılıyor
+1290×2796 ve 1440×3120, 1280 genişlikte ekran oluyor; 1170×2532 doğru (390). `src/editor/image.ts:7`. Düzeltme: sınırı 1440'ın üstüne çıkar.
+
+#### Y3-5 (P3). Kaydırılmış tuvalde Offline önizlemesi değişmemiş görünüyor
+Bant ekranın en üstünde, görünür alanın dışında kalıyor (`src/editor/Canvas.tsx`). Düzeltme: önizleme başlayınca bandı görünür kıl.
+
+#### Y3-6 (P3). Uzun görüntüyü yatayla değiştirince alttaki element ekranın dışında kalıyor
+390×3000 ekranda y=2400'deki liste, 1280×800 görüntüden sonra 244 px'lik ekranın altında ve state üretmeye devam ediyor.
+`src/editor/index.tsx:69`. Düzeltme: yüksekliği en alttaki elementin altına kadar tut.
+
+### Operator notu (üçüncü turdan sonra)
+Y3-1 - Y3-6'nın hepsi düzeltildi; inceleyici bu son altısını yeniden sınamadı. Y3-1 ve Y3-4'e 1290×2796 görüntüyle tarayıcıda
+baktım, Y3-2 için e2e testi var. Y3-3, Y3-5 ve Y3-6 yalnızca mevcut testlerle koşuldu.

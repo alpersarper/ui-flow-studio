@@ -65,9 +65,10 @@ function Editor({ screen }: { screen: Screen }) {
     if (!file) return
     try {
       const { screenshot, size } = await readScreenshot(file)
-      // What is already drawn lives in the current width, so keep it and follow the image's ratio.
+      // What is already drawn lives in the current width, so keep it and follow the image's ratio, without cutting anything off.
       const width = screen.elements.length ? screen.size.width : size.width
-      updateScreen(screen.id, { screenshot, size: { width, height: Math.round((width * size.height) / size.width) } })
+      const bottom = Math.max(0, ...screen.elements.map((el) => (el.kind === 'pen' ? Math.max(...el.points.map(([, y]) => y)) : el.rect.y + el.rect.height)))
+      updateScreen(screen.id, { screenshot, size: { width, height: Math.ceil(Math.max(bottom, (width * size.height) / size.width)) } })
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The image could not be used.')

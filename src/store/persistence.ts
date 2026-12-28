@@ -36,9 +36,9 @@ export async function startPersistence(fallback: () => Project): Promise<void> {
   try {
     const stored = await get(KEY)
     const parsed = stored === undefined ? null : projectSchema.safeParse(stored)
-    const kept: unknown[] = (await get(UNREADABLE_KEY)) ?? []
+    const kept = [(await get(UNREADABLE_KEY)) ?? []].flat()
     if (parsed && !parsed.success) await set(UNREADABLE_KEY, [...kept, stored])
-    useSaveStatus.setState({ unreadable: (await get(UNREADABLE_KEY)) ?? [] })
+    useSaveStatus.setState({ unreadable: parsed && !parsed.success ? [...kept, stored] : kept })
     startWith(parsed?.success ? parsed.data : fallback())
     // Store the sample too: its id has to stay the same after a reload.
     if (!parsed?.success) await set(KEY, useProjectStore.getState().project)

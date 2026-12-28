@@ -17,6 +17,9 @@ function focusOn(screen: Screen, catalog: Project['catalog'], elementId: string 
   }
 }
 
+/** Portrait screens narrower than this when fitted whole are shown at this width and scroll. */
+const MIN_PORTRAIT_WIDTH = 390
+
 function useFit(ratio: number) {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -25,7 +28,8 @@ function useFit(ratio: number) {
     if (!el) return
     const observer = new ResizeObserver(([entry]) => {
       const { width: w, height: h } = entry!.contentRect
-      setWidth(Math.max(0, Math.floor(Math.min(w, h * ratio))))
+      const whole = Math.min(w, h * ratio)
+      setWidth(Math.max(0, Math.floor(ratio < 1 ? Math.min(w, Math.max(whole, MIN_PORTRAIT_WIDTH)) : whole)))
     })
     observer.observe(el)
     return () => observer.disconnect()
@@ -61,8 +65,8 @@ export function Stage({ player, project, screen, annotations }: { player: Player
           <button type="button" className="btn h-7" onClick={() => dispatch({ type: 'pin', state: null })}>Back to the run</button>
         </p>
       )}
-      <div ref={ref} className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-        <div data-testid="stage" data-state={current} data-undecided={undecided} className={`rounded-lg border-[3px] p-0.5 ${undecided ? 'border-dashed border-undecided' : 'border-transparent'}`}>
+      <div ref={ref} className="flex min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+        <div data-testid="stage" data-state={current} data-undecided={undecided} className={`m-auto shrink-0 rounded-lg border-[3px] p-0.5 ${undecided ? 'border-dashed border-undecided' : 'border-transparent'}`}>
           <div className="overflow-hidden rounded shadow-md">
             <ScreenPreview
               screen={shown} catalog={project.catalog} state={drawn} slowMessage={standard.slowMessage} width={Math.max(0, width - 10)} showAnnotations={annotations}

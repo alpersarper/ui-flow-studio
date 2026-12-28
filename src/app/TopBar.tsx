@@ -58,8 +58,9 @@ export function TopBar() {
   }
   const replaceWith = (next: Project, text: string) => {
     setError(null)
-    setReplaced(project.screens.length ? { text, project: next } : null)
     loadProject(next)
+    // Read it back: loading may complete older files.
+    setReplaced(project.screens.length ? { text, project: useProjectStore.getState().project } : null)
     setView('board')
   }
   const downloadProject = () => downloadBlob(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), `${slug(project.name)}.json`)

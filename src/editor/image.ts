@@ -5,6 +5,8 @@ const LOGICAL_WIDTH = 1280
 const MAX_RATIO = 12
 /** A narrow, tall image is a phone screenshot; it keeps a phone's logical width. */
 const PHONE = { width: 390, minRatio: 1.7, maxPixelWidth: 1280 }
+/** Large phones are as wide as a desktop page; only the exact shape of a phone tells them apart. */
+const LARGE_PHONE = { maxPixelWidth: 1500, maxRatio: 2.4 }
 
 export type Screenshot = Pick<Screen, 'screenshot' | 'size'>
 
@@ -21,7 +23,8 @@ export async function readScreenshot(file: File): Promise<Screenshot> {
     throw new Error(`${file.name} is too tall (${width} × ${height}). Crop it to at most ${MAX_RATIO} times its width and try again.`)
   }
   const scale = Math.min(1, MAX_WIDTH / bitmap.width)
-  const phone = bitmap.width < PHONE.maxPixelWidth && bitmap.height >= bitmap.width * PHONE.minRatio
+  const ratio = bitmap.height / bitmap.width
+  const phone = ratio >= PHONE.minRatio && (bitmap.width < PHONE.maxPixelWidth || (bitmap.width <= LARGE_PHONE.maxPixelWidth && ratio <= LARGE_PHONE.maxRatio))
   const logicalWidth = phone ? PHONE.width : LOGICAL_WIDTH
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(bitmap.width * scale)

@@ -104,7 +104,7 @@ export const ScreenPreview = memo(function ScreenPreview({
   return (
     <div className="relative shrink-0 overflow-hidden bg-surface" style={{ width, height: size.height * scale }}>
       <div className="absolute top-0 left-0 isolate origin-top-left text-sm text-ink" style={{ width: size.width, height: size.height, transform: `scale(${scale})` }}>
-        {screenshot && <img src={screenshot} alt="" className="absolute top-0 left-0" style={{ width: size.width, height: size.height }} />}
+        {screenshot && <img src={screenshot} alt="" className="absolute top-0 left-0" style={{ width: size.width, maxWidth: 'none' }} />}
         {visible.map((e) => (e.kind === 'component' ? component(e) : null))}
         {showAnnotations && live.map((e) => (e.intent === 'new' || e.intent === 'change' ? <IntentOutline key={e.id} intent={e.intent} rect={e.rect} /> : null))}
         {showAnnotations && visible.filter((e): e is NoteElement => e.kind === 'note').map((n) => <Note key={n.id} note={n} />)}

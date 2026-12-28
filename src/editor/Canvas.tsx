@@ -60,6 +60,10 @@ export function Canvas({ screen, catalog, tool, onTool, selectedId, onSelect, pr
   }, [])
 
   const { size } = screen
+  // The offline banner sits at the very top, which may be scrolled away.
+  useEffect(() => {
+    if (previewState === 'offline') frameRef.current?.scrollTo({ top: 0 })
+  }, [previewState])
   // Landscape screens fit whole. Portrait ones fit by width and scroll.
   const fitWidth = (frame.width - PADDING * 2) / size.width
   const scale = Math.max(0.05, size.height > size.width

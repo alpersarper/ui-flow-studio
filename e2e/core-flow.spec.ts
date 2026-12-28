@@ -143,6 +143,8 @@ test('a second tab cannot overwrite newer work', async ({ context }) => {
 
 test('opening another project can be undone', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('button', { name: 'Sample', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Undo, back to the previous project' })).toBeVisible()
   await page.getByRole('button', { name: 'New', exact: true }).click()
   await expect(page.getByTestId('project-coverage')).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo, back to the previous project' }).click()
