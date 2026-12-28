@@ -1,0 +1,85 @@
+import { Handle, Position, useConnection, useUpdateNodeInternals, type Node, type NodeProps } from '@xyflow/react'
+import { Check, Minus, Pencil, Play } from 'lucide-react'
+import { useEffect } from 'react'
+import { analyzeScreen, liveComponents, STATE_LABELS } from '@/core'
+import { openEditor } from '@/editor/focus'
+import { ScreenPreview } from '@/preview'
+import { useProjectStore } from '@/store'
+
+export type ScreenNodeType = Node<Record<string, never>, 'screen'>
+export const SCREEN_HANDLE = 'screen'
+const WIDTH = 360
+
+const CHIP = {
+  missing: 'border-dashed border-undecided bg-undecided-soft text-undecided font-semibold',
+  standard: 'border-line text-muted',
+  custom: 'border-line text-muted',
+  skipped: 'border-line text-skipped line-through',
+}
+
+/** Handles only need to be visible while pointing at the node; they stay mounted so links have an anchor. */
+const HANDLE = 'size-3.5! border-2! border-surface! bg-accent! opacity-0 group-hover:opacity-100'
+
+export function ScreenNode({ id, selected }: NodeProps<ScreenNodeType>) {
+  const screen = useProjectStore((s) => s.project.screens.find((x) => x.id === id))
+  const catalog = useProjectStore((s) => s.project.catalog)
+  const isStart = useProjectStore((s) => s.project.startScreenId === id)
+  const links = useProjectStore((s) => s.project.links)
+  const connecting = useConnection((c) => c.inProgress)
+  const updateNodeInternals = useUpdateNodeInternals()
+  // Undo can move elements while the node is mounted; the handle anchors must follow.
+  useEffect(() => updateNodeInternals(id), [screen?.elements, links, id, updateNodeInternals])
+  if (!screen) return null
+
+  const requirements = analyzeScreen(screen, catalog)
+  const missing = requirements.filter((r) => r.status === 'missing').length
+  const scale = WIDTH / screen.size.width
+  const live = new Set(liveComponents(screen).map((e) => e.id))
+  const sources = screen.elements.filter((e) => e.kind === 'component' && (live.has(e.id) || links.some((l) => l.sourceElementId === e.id)))
+
+  return (
+    <div data-testid={`screen-node-${screen.name}`} className={`group rounded-xl border bg-surface shadow-sm ${selected ? 'border-accent ring-2 ring-accent' : 'border-line'}`} style={{ width: WIDTH + 2 }}>
+      {/* Accepts a link anywhere on the node, but only takes the pointer while one is being drawn. */}
+      <Handle
+        type="target" position={Position.Left} isConnectableStart={false}
+        className={`absolute! inset-0! z-10 size-full! transform-none! rounded-xl! border-0! bg-transparent! ${connecting ? '' : 'pointer-events-none!'}`}
+      />
+      <div className="relative flex items-center gap-2 px-3 py-2">
+        <h3 className="truncate font-semibold">{screen.name}</h3>
+        {isStart ? (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-soft px-2 text-xs font-medium"><Play size={10} aria-hidden />Start</span>
+        ) : (
+          <button type="button" className={`nodrag shrink-0 text-xs text-muted underline ${selected ? '' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'}`} onClick={() => useProjectStore.getState().updateProject({ startScreenId: id })}>Set as start</button>
+        )}
+        <span className={`ml-auto shrink-0 text-xs font-semibold ${missing ? 'text-undecided' : 'text-decided'}`}>
+          {missing ? `${missing} undecided` : requirements.length ? 'Decided' : 'Empty'}
+        </span>
+        <button type="button" className="btn nodrag h-7 px-2 text-xs" aria-label={`Edit ${screen.name}`} onClick={() => openEditor(id)}><Pencil size={12} aria-hidden />Edit</button>
+        <Handle type="source" id={SCREEN_HANDLE} position={Position.Right} className={HANDLE} title={`Drag to link from the whole screen ${screen.name}`} />
+      </div>
+      <div className="relative border-y border-line" style={{ height: screen.size.height * scale + 2 }}>
+        <div className="pointer-events-none overflow-hidden" inert>
+          <ScreenPreview screen={screen} catalog={catalog} state="filled" width={WIDTH} />
+        </div>
+        {sources.map((e) => e.kind === 'component' && (
+          <Handle
+            key={e.id} type="source" id={e.id} position={Position.Right} className={`${HANDLE} z-[1]`} title={`Drag to link from ${e.label}`}
+            data-testid={`source-${e.label}`}
+            style={{ left: Math.min(WIDTH, (e.rect.x + e.rect.width) * scale), top: (e.rect.y + e.rect.height / 2) * scale, right: 'auto' }}
+          />
+        ))}
+      </div>
+      <ul className="flex flex-wrap gap-1 p-2" aria-label={`States of ${screen.name}`}>
+        {requirements.map((r) => (
+          <li key={r.kind}>
+            <button type="button" className={`nodrag inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${CHIP[r.status]}`} title={r.reason} aria-label={`${STATE_LABELS[r.kind]}, ${r.status === 'missing' ? 'undecided' : r.status === 'skipped' ? 'not needed' : 'decided'}`} onClick={() => openEditor(id, r.kind)}>
+              {r.status === 'missing' ? <span aria-hidden>?</span> : r.status === 'skipped' ? <Minus size={10} aria-hidden /> : <Check size={10} aria-hidden />}
+              {STATE_LABELS[r.kind]}
+            </button>
+          </li>
+        ))}
+        {!requirements.length && <li className="text-xs text-muted">No components yet.</li>}
+      </ul>
+    </div>
+  )
+}
