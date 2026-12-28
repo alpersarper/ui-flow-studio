@@ -11,3 +11,14 @@
 | 7 | Zaman kuralları proje standardı; ekran yalnızca sapmayı gerekçesiyle tutar | Toplantıda yalnızca sapma konuşulsun | Her ekranda ayrı ayar | Düşük |
 | 8 | Atlanan state gerekçe ister | Yoksa "atla" kırmızıyı söndürme düğmesine döner | Serbest atlama | Çok düşük |
 | 9 | `mvp` dalında yerel commit; `main` yalnızca fikir notu | Toptan geri alma tek dal silmek | Doğrudan `main` | Yok |
+| 10 | Çizilen happy path kararlı sayılır | Çizmek zaten karardır; sayılırsa kırmızı sayı şişer | "Filled" için de onay istemek | Çok düşük |
+| 11 | Yazılmış ya da atlanmış karar, sebebine yeni component eklenince yeniden açılır; "standart" kararı açılmaz | Yanlış yeşil, eksik özellikten zararlı. Standart ise zaten hepsi için geçerli kural | Karar yalnızca state türüne bağlı | Düşük |
+| 12 | İki sekmede son kaydeden kazanır, diğeri kaydetmeyi bırakır ve uyarır | Sessiz veri kaybını önler | Birleştirme | Düşük |
+| 13 | New, ekibin kataloğunu ve zaman standardını korur; New/Sample/Open geri alınabilir | Standart projeye değil ekibe ait | Her seferinde sıfırdan, onay kutusuyla | Çok düşük |
+| 14 | Component'ten çıkan koşulsuz ok "her zaman" demektir; ekranın kendisinden çıkan koşulsuz ok açık karardır | Tıklama zaten tetikleyicidir | Her ok için koşul zorunlu | Çok düşük |
+| 15 | Mevcut ekran görüntüleri pakete girer | Ajan bugünkü ekranı görmeden değişikliği yapamaz. Paketi paylaşan, görüntüyü de paylaştığını bilmeli | Yalnızca proje dosyasında tutmak | Çok düşük |
+
+## Bilerek yapılmayanlar
+- **Rakip analizi:** yapılmadı. "Fark" iddiası doğrulanmış değil.
+- **"Use standard for all" düğmesi duruyor:** hız için gerekli, ama okumadan geçmeyi de kolaylaştırıyor.
+  Gerçek kullanımda herkes yalnızca buna basıyorsa ürün işe yaramıyor demektir.

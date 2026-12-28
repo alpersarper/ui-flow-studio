@@ -121,5 +121,46 @@ test('a downloaded project opens again unchanged', async ({ page }) => {
   await expect(page.getByTestId('project-coverage')).toHaveCount(0)
   await page.getByTestId('open-project').setInputFiles({ name: 'p.json', mimeType: 'application/json', buffer: await readFile(path) })
   await expect(page.getByRole('textbox', { name: 'Feature name' })).toHaveValue('Refund an invoice')
-  await expect(page.getByTestId('project-coverage')).toHaveText('12 of 28 states undecided')
+  await expect(page.getByTestId('project-coverage')).toHaveText('14 of 30 states undecided')
+})
+
+test('a second tab cannot overwrite newer work', async ({ context }) => {
+  const [a, b] = [await context.newPage(), await context.newPage()]
+  await a.goto('/')
+  await b.goto('/')
+  await expect(b.getByText('Saved in this browser')).toBeVisible()
+  const nameA = a.getByRole('textbox', { name: 'Feature name' })
+  await nameA.fill('Written in A')
+  await nameA.press('Enter')
+  await expect(b.getByRole('alert')).toContainText('changed in another tab')
+  const nameB = b.getByRole('textbox', { name: 'Feature name' })
+  await nameB.fill('Written in B')
+  await nameB.press('Enter')
+  await expect(a.getByText('Saved in this browser')).toBeVisible()
+  await b.getByRole('button', { name: 'Reload' }).click()
+  await expect(nameB).toHaveValue('Written in A')
+})
+
+test('opening another project can be undone', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await expect(page.getByTestId('project-coverage')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo, back to the previous project' }).click()
+  await expect(page.getByRole('textbox', { name: 'Feature name' })).toHaveValue('Refund an invoice')
+})
+
+test('leaving right after an edit warns until it is stored', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Packet', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Goal' }).fill('Typed and not left yet')
+  const dialog = page.waitForEvent('dialog')
+  // Not page.reload(): that would wait forever for the navigation we are about to refuse.
+  await page.evaluate(() => setTimeout(() => location.reload()))
+  const asked = await dialog
+  expect(asked.type()).toBe('beforeunload')
+  await asked.dismiss()
+  await expect(page.getByText('Saved in this browser')).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: 'Packet', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Goal' })).toHaveValue('Typed and not left yet')
 })
