@@ -53,7 +53,7 @@ test('a request that never answers times out after two attempts, and nobody deci
   await loadPanel(page).getByRole('radio', { name: 'Never answers' }).check()
   await step(page, /20000 ms.*Timeout/).click()
   await expect(page.getByTestId('elapsed')).toHaveText('20000 ms')
-  await expect(page.getByRole('region', { name: 'Timeline' })).toContainText('Gave up after 2 attempts')
+  await expect(page.getByRole('region', { name: 'Timeline' })).toContainText('No answer to any of 2 attempts')
   await expect(undecided(page)).toContainText('Timeout on Invoice detail')
 
   await page.getByRole('button', { name: 'Use standard' }).click()
