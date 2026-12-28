@@ -1,3 +1,4 @@
+import { analyzeScreen } from '@/core/analyze'
 import { defaultStandard } from '@/core/standard'
 import { defaultCatalog, type ComponentElement, type Intent, type Project, type Rect } from '@/model'
 import { invoicesScreenshot } from './screenshot'
@@ -21,7 +22,7 @@ const circle = (cx: number, cy: number, rx: number, ry: number): [number, number
  * undecided on purpose, so the sample shows what the product is for.
  */
 export function sampleProject(): Project {
-  return {
+  const project: Project = {
     schemaVersion: 1,
     id: 'sample',
     name: 'Refund an invoice',
@@ -101,4 +102,11 @@ export function sampleProject(): Project {
       { id: 'l-done', sourceScreenId: 'refund', sourceElementId: 'ref-form', targetScreenId: 'detail', condition: 'The refund was accepted' },
     ],
   }
+  // Same bookkeeping as deciding in the editor, so adding to the sample reopens decisions too.
+  for (const screen of project.screens) {
+    for (const { decision, elementIds } of analyzeScreen(screen, project.catalog)) {
+      if (decision && decision.status !== 'standard') decision.decidedFor = elementIds
+    }
+  }
+  return project
 }
