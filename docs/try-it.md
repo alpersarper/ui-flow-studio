@@ -11,7 +11,7 @@ Bir ajanın ilk kullanıcı denemesinde yanıt "hayır" çıktı (`docs/trial.md
 ## Çiz (7 dk)
 1. `npm install && npm run dev`, http://localhost:5180. Üstte **New**, sonra **Add your first screen**.
 2. Kartta **Edit**. Soldan component seç, tuvale tıkla. Bir sürprizi barındıran en fazla 3 ekran çiz.
-3. Seçili component'in **Note** alanına alanları ya da kolonları yaz: `Columns: name, email, role`.
+3. Component seçiliyken sağda **Selection** sekmesini aç, **Note** alanına alanları ya da kolonları yaz: `Columns: name, email, role`.
 4. Sağdaki **States** listesini oku. Henüz karar verme; B listendekilerden hangileri var, işaretle.
 5. Listede olmayanları **Add a question** ile ekle.
 6. **Selection → Link to** ile ekranları bağla.
