@@ -5,8 +5,9 @@ import type { CatalogComponent, Screen, StateKind } from '@/model'
 import { useProjectStore, useUiStore } from '@/store'
 import { CommitInput } from '@/ui/CommitField'
 import { Canvas } from './Canvas'
+import { useDeletedNotice } from './deleted'
 import { newComponent } from './elements'
-import { useEditorFocus } from './focus'
+import { returnFocus, useEditorFocus } from './focus'
 import { imageFiles, readScreenshot } from './image'
 import { Palette, type Tool } from './Palette'
 import { SelectionPanel } from './SelectionPanel'
@@ -28,8 +29,17 @@ function Editor({ screen }: { screen: Screen }) {
   const [picked, setPicked] = useState<StateKind>(() => useEditorFocus.getState().state ?? 'filled')
   const [error, setError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const deleted = useDeletedNotice()
+  const focus = (selector: string) => rootRef.current?.querySelector<HTMLElement>(selector)?.focus()
 
-  useEffect(() => useEditorFocus.setState({ state: null }), [])
+  // Opened on a particular state: start there. Otherwise on the way back out.
+  useEffect(() => {
+    focus(useEditorFocus.getState().state ? `[data-testid="state-${picked}"] [data-title]` : '[data-back]')
+    return () => { returnFocus.screenId = screen.id }
+  }, [])
+  // Cleared a tick later, so a re-run of the effect above still sees it.
+  useEffect(() => { const t = setTimeout(() => useEditorFocus.setState({ state: null })); return () => clearTimeout(t) }, [])
 
   const requirements = analyzeScreen(screen, catalog)
   const current = requirements.find((r) => r.kind === picked)
@@ -47,6 +57,8 @@ function Editor({ screen }: { screen: Screen }) {
     addElement(screen.id, placed)
     setTool({ type: 'select' })
     select(placed.id)
+    // Placed from the keyboard: move to it, so it can be nudged right away.
+    requestAnimationFrame(() => focus(`[data-element-id="${placed.id}"]`))
   }
 
   const useImage = async (file: File | undefined) => {
@@ -75,10 +87,10 @@ function Editor({ screen }: { screen: Screen }) {
   const tabClass = (on: boolean) => `flex-1 border-b-2 py-2 font-medium disabled:opacity-45 ${on ? 'border-accent' : 'border-transparent text-muted'}`
 
   return (
-    <div className="flex h-full min-h-0 flex-col" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void useImage(e.dataTransfer.files[0]) }}>
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void useImage(e.dataTransfer.files[0]) }}>
       <div className="flex items-center gap-2 border-b border-line bg-surface px-3 py-2">
-        <button type="button" className="btn" onClick={() => useUiStore.getState().editScreen(null)}><ArrowLeft size={15} aria-hidden />Back to board</button>
-        <CommitInput aria-label="Screen name" className="field w-56 shrink-0 font-semibold" value={screen.name} onCommit={(name) => updateScreen(screen.id, { name: name.trim() || screen.name })} />
+        <button type="button" data-back className="btn" onClick={() => useUiStore.getState().editScreen(null)}><ArrowLeft size={15} aria-hidden />Back to board</button>
+        <CommitInput aria-label="Screen name" className="field w-56 shrink-0 font-semibold" value={screen.name} onCommit={(name) => { if (name.trim() && name.trim() !== screen.name) updateScreen(screen.id, { name: name.trim() }) }} />
         <CommitInput aria-label="Screen purpose" className="field min-w-0 flex-1" placeholder="What is this screen for?" value={screen.purpose} onCommit={(purpose) => updateScreen(screen.id, { purpose })} />
         <button type="button" className="btn" onClick={() => fileRef.current?.click()}><ImageUp size={15} aria-hidden />{screen.screenshot ? 'Replace screenshot' : 'Add screenshot'}</button>
         {screen.screenshot && <button type="button" className="btn px-2" aria-label="Remove screenshot" title="Remove screenshot" onClick={() => updateScreen(screen.id, { screenshot: undefined })}><Trash2 size={15} /></button>}
@@ -92,19 +104,20 @@ function Editor({ screen }: { screen: Screen }) {
       )}
       <div className="flex min-h-0 flex-1">
         <Palette tool={tool} onTool={setTool} onPlace={place} />
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          {deleted.notice && <div className="absolute inset-x-0 top-10 z-30 flex justify-center">{deleted.notice}</div>}
           <div className="flex h-9 items-center justify-center gap-2 text-xs">
             {previewState === 'filled' ? <span className="text-muted">Paste or drop a screenshot to draw on top of it.</span> : (
               <>
                 <span role="status" className="font-medium">Previewing: {STATE_LABELS[previewState]}</span>
-                <button type="button" className="btn h-6 text-xs" onClick={() => setPicked('filled')}>Back to filled</button>
+                <button type="button" className="btn h-6 text-xs" onClick={() => { setPicked('filled'); focus('[data-testid="canvas"]') }}>Back to filled</button>
               </>
             )}
           </div>
           <Canvas
             screen={screen} catalog={catalog} tool={tool} onTool={setTool} selectedId={selectedId} onSelect={select}
             previewState={previewState} slowMessage={effectiveStandard(standard, screen).slowMessage}
-            causeIds={previewState === 'filled' ? [] : current?.elementIds ?? []} causeLabel={STATE_LABELS[previewState]}
+            causeIds={previewState === 'filled' ? [] : current?.elementIds ?? []} causeLabel={STATE_LABELS[previewState]} onDeleted={deleted.announce}
           />
         </div>
         <aside aria-label="States and selection" className="flex w-80 shrink-0 flex-col border-l border-line bg-surface xl:w-96">
@@ -115,7 +128,7 @@ function Editor({ screen }: { screen: Screen }) {
           <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
             {/* Stays mounted so half-written decisions survive a look at the selection. */}
             <div hidden={shownTab !== 'states'}><StatesPanel screen={screen} previewState={previewState} onPreview={setPicked} /></div>
-            {shownTab === 'selection' && element && <SelectionPanel key={element.id} screen={screen} element={element} onDeleted={() => select(null)} />}
+            {shownTab === 'selection' && element && <SelectionPanel key={element.id} screen={screen} element={element} onDeleted={(name) => { select(null); deleted.announce(name); focus('[data-testid="canvas"]') }} />}
           </div>
         </aside>
       </div>

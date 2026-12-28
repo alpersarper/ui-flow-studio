@@ -9,3 +9,6 @@ export function openEditor(screenId: string, state: StateKind | null = null) {
   useEditorFocus.setState({ state })
   useUiStore.getState().editScreen(screenId)
 }
+
+/** Set when the editor closes, so the board can put focus back on the screen's Edit button. */
+export const returnFocus: { screenId: string | null } = { screenId: null }

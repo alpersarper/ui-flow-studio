@@ -2,7 +2,9 @@ import { Download, MousePointer2, Pen, StickyNote, Upload, type LucideIcon } fro
 import { useRef, useState } from 'react'
 import { downloadBlob, slug } from '@/app/download'
 import { catalogSchema, type Archetype, type CatalogComponent } from '@/model'
+import { projectCoverage } from '@/core'
 import { useProjectStore } from '@/store'
+import { catalogErrors } from './catalog-errors'
 
 export type Tool = { type: 'select' } | { type: 'note' } | { type: 'pen' } | { type: 'place'; componentId: string }
 
@@ -31,6 +33,9 @@ export function Palette({ tool, onTool, onPlace }: Props) {
   const setCatalog = useProjectStore((s) => s.setCatalog)
   const fileRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
+  const project = useProjectStore((s) => s.project)
+  /** What the last import did to the scope; gone once anything else changes. */
+  const [imported, setImported] = useState<{ text: string; after: unknown } | null>(null)
 
   const importFile = async (file: File) => {
     let json: unknown
@@ -41,14 +46,17 @@ export function Palette({ tool, onTool, onPlace }: Props) {
     }
     const result = catalogSchema.safeParse(json)
     if (!result.success) {
-      const issues = result.error.issues.slice(0, 3).map((i) => `${i.path.join('.') || 'file'}: ${i.message}`)
-      return setError(`${file.name} is not a usable catalog. ${issues.join('; ')}`)
+      return setError(`${file.name} is not a usable catalog. ${catalogErrors(json, result.error.issues)}`)
     }
     const ids = result.data.components.map((c) => c.id)
     const duplicate = ids.find((id, i) => ids.indexOf(id) !== i)
     if (duplicate) return setError(`${file.name} uses the id "${duplicate}" twice.`)
     try {
+      const before = projectCoverage(useProjectStore.getState().project).required
       setCatalog(result.data)
+      const after = useProjectStore.getState().project
+      const now = projectCoverage(after).required
+      setImported({ text: now === before ? `Catalog imported. Still ${now} states.` : `Catalog imported. ${before} states before, ${now} now.`, after })
       setError(null)
       onTool({ type: 'select' })
     } catch (e) {
@@ -101,6 +109,12 @@ export function Palette({ tool, onTool, onPlace }: Props) {
           ref={fileRef} type="file" accept="application/json,.json" hidden data-testid="import-catalog"
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f) }}
         />
+        {imported && imported.after === project && (
+          <div role="status" className="mt-2 space-y-1 text-xs">
+            <p className="font-medium">{imported.text}</p>
+            <button type="button" className="btn h-7 text-xs" onClick={() => { useProjectStore.getState().undo(); setImported(null) }}>Undo import</button>
+          </div>
+        )}
         {error && <p role="alert" className="mt-2 text-xs break-words">{error}</p>}
       </div>
     </aside>

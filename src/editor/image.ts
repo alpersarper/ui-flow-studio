@@ -2,6 +2,7 @@ import type { Screen } from '@/model'
 
 const MAX_WIDTH = 1600
 const LOGICAL_WIDTH = 1280
+const MAX_RATIO = 4
 
 export type Screenshot = Pick<Screen, 'screenshot' | 'size'>
 
@@ -12,6 +13,11 @@ export async function readScreenshot(file: File): Promise<Screenshot> {
   if (!file.type.startsWith('image/')) throw new Error(`${file.name} is not an image.`)
   const bitmap = await createImageBitmap(file).catch(() => null)
   if (!bitmap) throw new Error(`${file.name} could not be read as an image.`)
+  if (bitmap.height > bitmap.width * MAX_RATIO) {
+    const { width, height } = bitmap
+    bitmap.close()
+    throw new Error(`${file.name} is too tall (${width} × ${height}). Crop it to at most ${MAX_RATIO} times its width and try again.`)
+  }
   const scale = Math.min(1, MAX_WIDTH / bitmap.width)
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(bitmap.width * scale)

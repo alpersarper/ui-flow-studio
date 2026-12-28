@@ -6,7 +6,8 @@ import {
 import { ImagePlus, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { imageFiles, readScreenshot } from '@/editor/image'
-import { openEditor } from '@/editor/focus'
+import { useDeletedNotice } from '@/editor/deleted'
+import { openEditor, returnFocus } from '@/editor/focus'
 import { isTyping } from '@/editor/typing'
 import type { Link, Project, Screen } from '@/model'
 import { sampleProject } from '@/sample'
@@ -45,7 +46,7 @@ export function BoardView() {
 
 function Board() {
   const project = useProjectStore((s) => s.project)
-  const { addScreen, addLink, removeScreen, removeLink, updateScreen, loadProject, undo } = useProjectStore.getState()
+  const { addScreen, addLink, removeScreen, removeLink, updateScreen, loadProject } = useProjectStore.getState()
   const flow = useReactFlow()
   /** The view to come back to, if it belongs to this project. */
   const [restored] = useState(() => (lastView?.projectId === project.id ? lastView.viewport : undefined))
@@ -55,8 +56,7 @@ function Board() {
   /** The link picked with the keyboard: its panel takes focus. */
   const [focusLink, setFocusLink] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  /** `after` = the project right after the deletion; the message goes away once something else changes. */
-  const [deleted, setDeleted] = useState<{ name: string; after: unknown } | null>(null)
+  const deleted = useDeletedNotice()
   const fileRef = useRef<HTMLInputElement>(null)
 
   /** A just-added screen, selected and brought into view once it exists. */
@@ -73,6 +73,14 @@ function Board() {
 
   // First visit fits everything; coming back from the editor restores the view.
   const measured = useNodesInitialized()
+  const rootRef = useRef<HTMLDivElement>(null)
+  // Coming back from the editor, focus returns to where it left.
+  useEffect(() => {
+    if (!measured || !returnFocus.screenId) return
+    const name = project.screens.find((s) => s.id === returnFocus.screenId)?.name
+    returnFocus.screenId = null
+    rootRef.current?.querySelector<HTMLElement>(`[aria-label="${CSS.escape(`Edit ${name}`)}"]`)?.focus({ preventScroll: true })
+  }, [measured])
   const placed = useRef(restored !== undefined)
   useEffect(() => {
     if (!measured || placed.current) return
@@ -117,14 +125,8 @@ function Board() {
       name = project.screens.find((s) => s.id === selectedNode.id)?.name ?? 'screen'
       removeScreen(selectedNode.id)
     } else return
-    setDeleted({ name, after: useProjectStore.getState().project })
+    deleted.announce(name)
   }
-  useEffect(() => {
-    if (!deleted) return
-    const timer = setTimeout(() => setDeleted(null), 6000)
-    return () => clearTimeout(timer)
-  }, [deleted])
-
   const reveal = (id: string) => {
     added.current = id
     placed.current = false
@@ -176,7 +178,7 @@ function Board() {
 
   return (
     <div
-      className="relative h-full"
+      ref={rootRef} className="relative h-full"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
@@ -215,11 +217,7 @@ function Board() {
               {error}<button type="button" className="btn h-7" onClick={() => setError(null)}>Dismiss</button>
             </div>
           )}
-          {deleted && deleted.after === project && (
-            <div role="status" className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2 shadow-md">
-              Deleted {deleted.name}.<button type="button" className="btn h-7" onClick={() => { undo(); setDeleted(null) }}>Undo</button>
-            </div>
-          )}
+          {deleted.notice}
         </Panel>
       </ReactFlow>
       <input

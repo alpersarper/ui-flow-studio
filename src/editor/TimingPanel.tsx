@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { effectiveStandard } from '@/core'
+import { TriangleAlert } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { effectiveStandard, standardProblems } from '@/core'
 import { standardSchema, type Screen, type Standard } from '@/model'
 import { useProjectStore } from '@/store'
 import { CommitInput } from '@/ui/CommitField'
@@ -25,14 +26,30 @@ const parse = (key: Key, value: string | boolean): Partial<Standard> | null => {
   return result.success ? result.data : null
 }
 
-function Field({ field, value, onChange }: { field: (typeof FIELDS)[number]; value: Standard[Key]; onChange(value: string | boolean): void }) {
+/** The standard as it would be with what is typed now; values that do not parse are left out. */
+const withTyped = (base: Standard, typed: Record<string, string | boolean>): Standard =>
+  FIELDS.reduce((all, f) => (f.key in typed ? { ...all, ...parse(f.key, typed[f.key]!) } : all), base)
+
+function Problems({ standard }: { standard: Standard }) {
+  const problems = standardProblems(standard)
+  if (!problems.length) return null
+  return (
+    <ul role="status" className="space-y-1 rounded-md border border-change p-2 text-xs">
+      {problems.map((p) => <li key={p} className="flex gap-1.5"><TriangleAlert size={13} className="mt-0.5 shrink-0 text-change" aria-hidden />{p}</li>)}
+    </ul>
+  )
+}
+
+interface FieldProps { field: (typeof FIELDS)[number]; value: Standard[Key]; onChange(value: string | boolean): void; onType(value: string): void }
+
+function Field({ field, value, onChange, onType }: FieldProps) {
   if (field.type === 'checkbox') {
     return <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={value as boolean} onChange={(e) => onChange(e.target.checked)} />{field.label}</label>
   }
   return (
     <label className="block text-xs">
       {field.label}
-      <CommitInput className="field mt-0.5" inputMode={field.type === 'number' ? 'numeric' : 'text'} value={String(value)} onCommit={onChange} />
+      <CommitInput className="field mt-0.5" inputMode={field.type === 'number' ? 'numeric' : 'text'} value={String(value)} onCommit={onChange} onInput={(e) => onType(e.currentTarget.value)} />
     </label>
   )
 }
@@ -42,9 +59,12 @@ export function TimingPanel({ screen }: { screen: Screen }) {
   const [error, setError] = useState<string | null>(null)
   // Bumped after a rejected value so the field shows the stored one again.
   const [revision, setRevision] = useState(0)
+  const [typed, setTyped] = useState<Record<string, string>>({})
+  const effective = effectiveStandard(standard, screen)
 
   const commit = (key: Key, value: string | boolean) => {
     const patch = parse(key, value)
+    setTyped(({ [key]: _, ...rest }) => rest)
     if (patch) {
       setError(null)
       useProjectStore.getState().updateStandard(patch)
@@ -56,11 +76,12 @@ export function TimingPanel({ screen }: { screen: Screen }) {
 
   return (
     <details className="rounded-lg border border-line">
-      <summary className="cursor-pointer p-2.5 font-semibold">Timing on this screen{screen.deviation ? ' (differs from project)' : ''}</summary>
+      <summary className="cursor-pointer p-2.5 font-semibold">Timing on this screen{screen.deviation ? ' (differs from project)' : ''}{standardProblems(effective).length ? ' · check the timings' : ''}</summary>
       <div className="space-y-2 border-t border-line p-2.5">
+        <Problems standard={withTyped(standard, typed)} />
         <fieldset className="space-y-2">
           <legend className="mb-1 text-xs font-semibold">Project standard. Applies to all screens.</legend>
-          {FIELDS.map((f) => <Field key={`${f.key}-${revision}`} field={f} value={standard[f.key]} onChange={(v) => commit(f.key, v)} />)}
+          {FIELDS.map((f) => <Field key={`${f.key}-${revision}`} field={f} value={standard[f.key]} onChange={(v) => commit(f.key, v)} onType={(v) => setTyped((t) => ({ ...t, [f.key]: v }))} />)}
         </fieldset>
         {error && <p role="alert" className="text-xs font-medium">{error}</p>}
         <Deviation key={JSON.stringify(screen.deviation)} screen={screen} />
@@ -68,6 +89,8 @@ export function TimingPanel({ screen }: { screen: Screen }) {
     </details>
   )
 }
+
+let focusNext = false
 
 /** This screen only. Saved as one step, with the reason. */
 function Deviation({ screen }: { screen: Screen }) {
@@ -78,6 +101,20 @@ function Deviation({ screen }: { screen: Screen }) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
   const effective = effectiveStandard(standard, screen)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  /** Closing the form, or removing the deviation, unmounts the focused button. */
+  const refocus = useRef(focusNext)
+  focusNext = false
+  useEffect(() => {
+    if (!refocus.current || editing) return
+    refocus.current = false
+    triggerRef.current?.focus()
+  })
+  const close = () => {
+    refocus.current = true
+    setEditing(false)
+    setError(null)
+  }
 
   const start = () => {
     setValues(Object.fromEntries(FIELDS.map((f) => [f.key, f.type === 'checkbox' ? effective[f.key] as boolean : String(effective[f.key])])))
@@ -94,7 +131,9 @@ function Deviation({ screen }: { screen: Screen }) {
     if (!Object.keys(changed).length) return setError('Change at least one value, or cancel.')
     if (!reason.trim()) return setError('Say why this screen is different.')
     updateScreen(screen.id, { deviation: { values: changed, reason: reason.trim() } })
-    setEditing(false)
+    // The parent remounts this form for the new deviation, so ask the new one to take focus.
+    focusNext = true
+    close()
   }
 
   if (!editing) {
@@ -107,17 +146,19 @@ function Deviation({ screen }: { screen: Screen }) {
               {FIELDS.filter((f) => screen.deviation!.values[f.key] !== undefined).map((f) => <li key={f.key}>{f.label}: {String(screen.deviation!.values[f.key])}</li>)}
             </ul>
             <p className="text-xs break-words text-muted">Why: {screen.deviation.reason}</p>
+            <Problems standard={effective} />
             <div className="flex gap-1.5">
-              <button type="button" className="btn h-7 text-xs" onClick={start}>Edit deviation</button>
-              <button type="button" className="btn h-7 text-xs" onClick={() => updateScreen(screen.id, { deviation: undefined })}>Remove deviation</button>
+              <button ref={triggerRef} type="button" className="btn h-7 text-xs" onClick={start}>Edit deviation</button>
+              <button type="button" className="btn h-7 text-xs" onClick={() => { focusNext = true; updateScreen(screen.id, { deviation: undefined }) }}>Remove deviation</button>
             </div>
           </>
-        ) : <button type="button" className="btn h-7 text-xs" onClick={start}>Deviate on this screen</button>}
+        ) : <button ref={triggerRef} type="button" className="btn h-7 text-xs" onClick={start}>Deviate on this screen</button>}
       </div>
     )
   }
   return (
     <form className="space-y-2 border-t border-line pt-2" onSubmit={(e) => { e.preventDefault(); save() }}>
+      <Problems standard={withTyped(standard, values)} />
       <fieldset className="space-y-2">
         <legend className="mb-1 text-xs font-semibold">Values for this screen only</legend>
         {FIELDS.map((f) => f.type === 'checkbox' ? (
@@ -130,7 +171,7 @@ function Deviation({ screen }: { screen: Screen }) {
       {error && <p role="alert" className="text-xs font-medium">{error}</p>}
       <div className="flex gap-1.5">
         <button type="submit" className="btn-primary h-7 text-xs">Save deviation</button>
-        <button type="button" className="btn h-7 text-xs" onClick={() => { setEditing(false); setError(null) }}>Cancel</button>
+        <button type="button" className="btn h-7 text-xs" onClick={close}>Cancel</button>
       </div>
     </form>
   )

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Rea
 import type { Catalog, NoteElement, Screen, ScreenElement, StateKind } from '@/model'
 import { ScreenPreview } from '@/preview'
 import { newId, useProjectStore } from '@/store'
-import { newComponent } from './elements'
+import { elementName, newComponent } from './elements'
 import { clampRect, fromCorners, GRID, HANDLES, penPath, rectOf, resize, snap, translate, type HandleId, type Point } from './geometry'
 import { ElementBox } from './ElementBox'
 import type { Tool } from './Palette'
@@ -31,9 +31,10 @@ interface Props {
   slowMessage: string
   causeIds: string[]
   causeLabel: string
+  onDeleted(name: string): void
 }
 
-export function Canvas({ screen, catalog, tool, onTool, selectedId, onSelect, previewState, slowMessage, causeIds, causeLabel }: Props) {
+export function Canvas({ screen, catalog, tool, onTool, selectedId, onSelect, previewState, slowMessage, causeIds, causeLabel, onDeleted }: Props) {
   const { addElement, updateElement, removeElement } = useProjectStore.getState()
   const frameRef = useRef<HTMLDivElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
@@ -80,6 +81,9 @@ export function Canvas({ screen, catalog, tool, onTool, selectedId, onSelect, pr
     const target = e.target as HTMLElement
     const id = target.closest<HTMLElement>('[data-element-id]')?.dataset.elementId
     const element = screen.elements.find((x) => x.id === id)
+    // Keyboard shortcuts only listen to the canvas, so every click on it leaves focus inside.
+    const focusable = element ? surfaceRef.current!.querySelector<HTMLElement>(`[data-element-id="${element.id}"]`) : surfaceRef.current
+    focusable?.focus({ preventScroll: true })
     const handle = target.dataset.handle as HandleId | undefined
 
     if (handle && element) drag.current = { mode: 'resize', start, original: element, handle }
@@ -88,7 +92,6 @@ export function Canvas({ screen, catalog, tool, onTool, selectedId, onSelect, pr
       setStroke([start])
     } else if (tool.type === 'place' || (tool.type === 'note' && !element)) drag.current = { mode: 'create', start }
     else if (element) {
-      surfaceRef.current!.querySelector<HTMLElement>(`[data-element-id="${element.id}"]`)?.focus({ preventScroll: true })
       onSelect(element.id, true)
       drag.current = { mode: 'move', start, original: element }
       if (tool.type === 'note') onTool({ type: 'select' })
@@ -191,8 +194,11 @@ export function Canvas({ screen, catalog, tool, onTool, selectedId, onSelect, pr
     updateElement(screen.id, e.id, e.kind === 'pen' ? { points: e.points } : { rect: e.rect })
   }
   const keys = useRef<(e: KeyboardEvent) => void>(() => {})
+  /** Focus falls to body when a focused element disappears; that still counts if the canvas was clicked last. */
+  const clickedLast = useRef(false)
   keys.current = (e) => {
     if (isTyping(e.target)) return
+    const fromCanvas = surfaceRef.current!.contains(e.target as Node) || (e.target === document.body && clickedLast.current)
     const mod = e.metaKey || e.ctrlKey
     const key = e.key.toLowerCase()
     if (key === 'escape') {
@@ -202,7 +208,7 @@ export function Canvas({ screen, catalog, tool, onTool, selectedId, onSelect, pr
     }
     if (!mod && !e.altKey && (key === 'v' || key === 'n' || key === 'p')) return onTool({ type: key === 'v' ? 'select' : key === 'n' ? 'note' : 'pen' })
     const selected = nudge.current ?? screen.elements.find((x) => x.id === selectedId)
-    if (!selected) return
+    if (!selected || !fromCanvas) return
     if (mod && key === 'd') {
       e.preventDefault()
       commitNudge()
@@ -217,6 +223,8 @@ export function Canvas({ screen, catalog, tool, onTool, selectedId, onSelect, pr
       setDraft(null)
       removeElement(screen.id, selected.id)
       onSelect(null)
+      surfaceRef.current!.focus({ preventScroll: true })
+      onDeleted(elementName(selected))
     } else if (!mod && key.startsWith('arrow')) {
       e.preventDefault()
       const step = e.shiftKey ? GRID : 1
@@ -235,9 +243,12 @@ export function Canvas({ screen, catalog, tool, onTool, selectedId, onSelect, pr
   useEffect(() => {
     const down = (e: KeyboardEvent) => keys.current(e)
     const up = (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) release.current() }
+    const pointer = (e: PointerEvent) => { clickedLast.current = !!surfaceRef.current?.contains(e.target as Node) }
+    window.addEventListener('pointerdown', pointer, true)
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     return () => {
+      window.removeEventListener('pointerdown', pointer, true)
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       release.current()
@@ -258,8 +269,8 @@ export function Canvas({ screen, catalog, tool, onTool, selectedId, onSelect, pr
   return (
     <div ref={frameRef} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
       <div
-        ref={surfaceRef} data-testid="canvas" role="group" aria-label={`Canvas, ${screen.name}`}
-        className={`relative shrink-0 touch-none bg-surface shadow-md ring-1 ring-line select-none ${tool.type === 'select' ? '' : 'cursor-crosshair'}`}
+        ref={surfaceRef} data-testid="canvas" role="group" tabIndex={-1} aria-label={`Canvas, ${screen.name}`}
+        className={`relative shrink-0 touch-none outline-none bg-surface shadow-md ring-1 ring-line select-none ${tool.type === 'select' ? '' : 'cursor-crosshair'}`}
         style={{ width: size.width * scale, height: size.height * scale }}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={cancel}
         onDoubleClick={(e) => {

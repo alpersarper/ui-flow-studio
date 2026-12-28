@@ -3,6 +3,7 @@ import { effectiveTraits } from '@/core'
 import { INTENTS, TRAITS, type ComponentElement, type Intent, type Screen, type ScreenElement, type Trait } from '@/model'
 import { useProjectStore } from '@/store'
 import { CommitInput, CommitTextarea } from '@/ui/CommitField'
+import { elementName } from './elements'
 
 const INTENT_LABELS: Record<Intent, string> = { existing: 'Exists already', new: 'New', change: 'Changes', remove: 'Removed' }
 const TRAIT_LABELS: Record<Trait, string> = {
@@ -13,7 +14,7 @@ const TRAIT_LABELS: Record<Trait, string> = {
 interface Props {
   screen: Screen
   element: ScreenElement
-  onDeleted(): void
+  onDeleted(name: string): void
 }
 
 export function SelectionPanel({ screen, element, onDeleted }: Props) {
@@ -28,7 +29,7 @@ export function SelectionPanel({ screen, element, onDeleted }: Props) {
         </label>
       )}
       {element.kind === 'pen' && <p className="text-muted">A pen stroke. Drag it, or nudge it with the arrow keys.</p>}
-      <button type="button" className="btn" onClick={() => { removeElement(screen.id, element.id); onDeleted() }}><Trash2 size={15} aria-hidden />Delete</button>
+      <button type="button" className="btn" onClick={() => { removeElement(screen.id, element.id); onDeleted(elementName(element)) }}><Trash2 size={15} aria-hidden />Delete</button>
     </div>
   )
 }
@@ -55,7 +56,7 @@ function ComponentFields({ screen, element }: { screen: Screen; element: Compone
         <p className="mb-1 text-xs text-muted">{component?.name}</p>
         <label className="block text-xs font-semibold">
           Label
-          <CommitInput className="field mt-1 text-sm font-normal" value={element.label} onCommit={(label) => update({ label: label.trim() || element.label })} />
+          <CommitInput className="field mt-1 text-sm font-normal" value={element.label} onCommit={(label) => { if (label.trim() && label.trim() !== element.label) update({ label: label.trim() }) }} />
         </label>
       </div>
       <fieldset>
