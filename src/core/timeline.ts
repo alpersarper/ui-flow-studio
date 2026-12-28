@@ -11,6 +11,7 @@ export interface TimelineStep {
   /** 'pending' = the request is running and the UI has not reacted yet (nothing, or stale data). */
   state: StateKind | 'pending'
   attempt: number
+  /** What happened, never what the UI does about it: that may be undecided. */
   note: string
 }
 
@@ -39,8 +40,8 @@ function loadTimeline({ latencyMs, outcome }: Scenario, s: Standard, { hasStaleD
   const steps: TimelineStep[] = [{ atMs: 0, state: 'pending', attempt: 1, note: keepsStale ? 'Request sent, earlier data stays visible' : 'Request sent, nothing shown yet' }]
   const attemptAt = (ms: number) => Math.min(attempts, Math.floor(ms / attemptMs) + 1)
   // Waiting is measured from the first request: a retry does not reset the user's patience.
-  if (!keepsStale && s.loadingDelayMs < endMs && s.loadingDelayMs < s.slowAfterMs) steps.push({ atMs: s.loadingDelayMs, state: 'loading', attempt: attemptAt(s.loadingDelayMs), note: 'Loading UI appears' })
-  if (s.slowAfterMs < endMs) steps.push({ atMs: s.slowAfterMs, state: 'slow', attempt: attemptAt(s.slowAfterMs), note: 'Slow message appears' })
+  if (!keepsStale && s.loadingDelayMs < endMs && s.loadingDelayMs < s.slowAfterMs) steps.push({ atMs: s.loadingDelayMs, state: 'loading', attempt: attemptAt(s.loadingDelayMs), note: 'Loading threshold passed' })
+  if (s.slowAfterMs < endMs) steps.push({ atMs: s.slowAfterMs, state: 'slow', attempt: attemptAt(s.slowAfterMs), note: 'Slow threshold passed' })
   for (let n = 2; n <= attempts; n++) {
     const atMs = attemptMs * (n - 1)
     const visible = steps.filter((x) => x.atMs <= atMs).sort((a, b) => a.atMs - b.atMs).at(-1)!
@@ -52,7 +53,7 @@ function loadTimeline({ latencyMs, outcome }: Scenario, s: Standard, { hasStaleD
   steps.push({
     atMs: endMs, attempt: attempts,
     state: timesOut ? 'timeout' : settled[outcome as Exclude<Outcome, 'offline'>],
-    note: timesOut ? `Gave up after ${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}` : 'Response received',
+    note: timesOut ? `No answer to ${attempts === 1 ? 'the only attempt' : `any of ${attempts} attempts`}` : 'Response received',
   })
   return steps.sort((a, b) => a.atMs - b.atMs)
 }

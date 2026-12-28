@@ -152,7 +152,7 @@ function timelineTable(s: ScreenInfo, title: string, scenario: Scenario): string
     if (state === 'pending') return 'No change yet'
     return `${STATE_LABELS[state]}${req?.status === 'missing' ? ' (UNDECIDED)' : req?.status === 'skipped' ? ' (skipped, nothing new is shown)' : ''}`
   }
-  const rows = buildTimeline('load', scenario, s.standard).map((t) => [formatMs(t.atMs), status(t.state), String(t.attempt), s.reqs.find((r) => r.kind === t.state)?.status === 'skipped' && t.note.endsWith('appears') ? 'Threshold passed' : t.note])
+  const rows = buildTimeline('load', scenario, s.standard).map((t) => [formatMs(t.atMs), status(t.state), String(t.attempt), t.note])
   return `**${title}**\n\n${table(['At', 'Screen shows', 'Attempt', 'What happens'], rows)}`
 }
 
