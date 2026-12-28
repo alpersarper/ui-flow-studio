@@ -18,6 +18,8 @@ type Drag =
 const CLICK_PX = 4
 const NOTE_SIZE = { width: 240, height: 104 }
 const PADDING = 24
+/** Widest a portrait screen is drawn: a phone stays phone sized, a long page stays readable. */
+const maxPortraitWidth = (logicalWidth: number) => (logicalWidth <= 480 ? 420 : 720)
 
 interface Props {
   screen: Screen
@@ -58,7 +60,11 @@ export function Canvas({ screen, catalog, tool, onTool, selectedId, onSelect, pr
   }, [])
 
   const { size } = screen
-  const scale = Math.max(0.05, Math.min((frame.width - PADDING * 2) / size.width, (frame.height - PADDING * 2) / size.height))
+  // Landscape screens fit whole. Portrait ones fit by width and scroll.
+  const fitWidth = (frame.width - PADDING * 2) / size.width
+  const scale = Math.max(0.05, size.height > size.width
+    ? Math.min(fitWidth, maxPortraitWidth(size.width) / size.width)
+    : Math.min(fitWidth, (frame.height - PADDING * 2) / size.height))
 
   const elements = screen.elements.map((e) => (draft?.id === e.id ? draft : e))
   if (draft && !elements.includes(draft)) elements.push(draft)
@@ -236,6 +242,8 @@ export function Canvas({ screen, catalog, tool, onTool, selectedId, onSelect, pr
       }, size)
       nudge.current = translate(selected, to.x - r.x, to.y - r.y)
       setDraft(nudge.current)
+      // Follow it when it moves out of the scrolled area.
+      requestAnimationFrame(() => surfaceRef.current?.querySelector(`[data-element-id="${selected.id}"]`)?.scrollIntoView({ block: 'nearest' }))
     }
   }
   const release = useRef(commitNudge)
@@ -267,10 +275,11 @@ export function Canvas({ screen, catalog, tool, onTool, selectedId, onSelect, pr
   const shown = { ...screen, elements: elements.filter((e) => !(e.kind === 'note' && e.id === editingNote)) }
 
   return (
-    <div ref={frameRef} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+    <div ref={frameRef} data-testid="canvas-scroll" className="relative flex min-h-0 flex-1 overflow-auto">
+      {/* Auto margins centre the screen without cutting off its top once it is taller than the area. */}
       <div
         ref={surfaceRef} data-testid="canvas" role="group" tabIndex={-1} aria-label={`Canvas, ${screen.name}`}
-        className={`relative shrink-0 touch-none outline-none bg-surface shadow-md ring-1 ring-line select-none ${tool.type === 'select' ? '' : 'cursor-crosshair'}`}
+        className={`relative m-auto shrink-0 touch-none outline-none bg-surface shadow-md ring-1 ring-line select-none ${tool.type === 'select' ? '' : 'cursor-crosshair'}`}
         style={{ width: size.width * scale, height: size.height * scale }}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={cancel}
         onDoubleClick={(e) => {

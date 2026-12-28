@@ -64,7 +64,10 @@ function Editor({ screen }: { screen: Screen }) {
   const useImage = async (file: File | undefined) => {
     if (!file) return
     try {
-      updateScreen(screen.id, await readScreenshot(file))
+      const { screenshot, size } = await readScreenshot(file)
+      // What is already drawn lives in the current width, so keep it and follow the image's ratio.
+      const width = screen.elements.length ? screen.size.width : size.width
+      updateScreen(screen.id, { screenshot, size: { width, height: Math.round((width * size.height) / size.width) } })
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The image could not be used.')

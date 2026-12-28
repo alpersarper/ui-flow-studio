@@ -2,7 +2,9 @@ import type { Screen } from '@/model'
 
 const MAX_WIDTH = 1600
 const LOGICAL_WIDTH = 1280
-const MAX_RATIO = 4
+const MAX_RATIO = 12
+/** A narrow, tall image is a phone screenshot; it keeps a phone's logical width. */
+const PHONE = { width: 390, minRatio: 1.7, maxPixelWidth: 1280 }
 
 export type Screenshot = Pick<Screen, 'screenshot' | 'size'>
 
@@ -19,6 +21,8 @@ export async function readScreenshot(file: File): Promise<Screenshot> {
     throw new Error(`${file.name} is too tall (${width} × ${height}). Crop it to at most ${MAX_RATIO} times its width and try again.`)
   }
   const scale = Math.min(1, MAX_WIDTH / bitmap.width)
+  const phone = bitmap.width < PHONE.maxPixelWidth && bitmap.height >= bitmap.width * PHONE.minRatio
+  const logicalWidth = phone ? PHONE.width : LOGICAL_WIDTH
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(bitmap.width * scale)
   canvas.height = Math.max(1, Math.round(bitmap.height * scale))
@@ -30,5 +34,5 @@ export async function readScreenshot(file: File): Promise<Screenshot> {
   bitmap.close()
   let url = canvas.toDataURL('image/webp', 0.85)
   if (!url.startsWith('data:image/webp')) url = canvas.toDataURL('image/jpeg', 0.85)
-  return { screenshot: url, size: { width: LOGICAL_WIDTH, height: Math.max(1, Math.round((LOGICAL_WIDTH * canvas.height) / canvas.width)) } }
+  return { screenshot: url, size: { width: logicalWidth, height: Math.max(1, Math.round((logicalWidth * canvas.height) / canvas.width)) } }
 }

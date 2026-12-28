@@ -430,9 +430,59 @@ test('timing contradictions show while typing; small input traps', async ({ page
   const tall = await page.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 100
-    c.height = 900
+    c.height = 1300
     return c.toDataURL('image/png').split(',')[1]!
   })
   await page.getByTestId('screenshot-file').setInputFiles({ name: 'long.png', mimeType: 'image/png', buffer: Buffer.from(tall, 'base64') })
-  await expect(page.getByRole('alert')).toContainText('long.png is too tall (100 × 900). Crop it')
+  await expect(page.getByRole('alert')).toContainText('long.png is too tall (100 × 1300). Crop it')
+})
+
+test('a tall phone screenshot scrolls, stays phone sized and links from below the cut', async ({ page }) => {
+  await openScreens(page, 2)
+  await page.getByRole('button', { name: 'Edit Screen 2' }).click()
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 390
+    c.height = 2400
+    return c.toDataURL('image/png').split(',')[1]!
+  })
+  await page.getByTestId('screenshot-file').setInputFiles({ name: 'phone.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  await expect(page.getByRole('button', { name: 'Replace screenshot' })).toBeVisible()
+  await expect.poll(async () => Math.round((await boxOf(canvas(page))).width)).toBeLessThanOrEqual(420)
+
+  const scroller = page.getByTestId('canvas-scroll')
+  await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight })
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(1000)
+  /** Screen point of a logical coordinate on the 390 wide screen, wherever it is scrolled to. */
+  const point = async (x: number, y: number): Promise<XY> => {
+    const b = await boxOf(canvas(page))
+    return [b.x + (x * b.width) / 390, b.y + (y * b.width) / 390]
+  }
+  const rect = async () => {
+    const [frame, b] = [await boxOf(canvas(page)), await boxOf(element(page, 'Button'))]
+    const k = frame.width / 390
+    return { x: Math.round((b.x - frame.x) / k), y: Math.round((b.y - frame.y) / k), w: Math.round(b.width / k), h: Math.round(b.height / k) }
+  }
+  await page.getByRole('button', { name: 'Button', exact: true }).click()
+  await drag(page, await point(40, 2200), await point(200, 2264))
+  await expect.poll(rect).toEqual({ x: 40, y: 2200, w: 160, h: 64 })
+  await drag(page, await point(100, 2230), await point(132, 2198))
+  await expect.poll(rect).toEqual({ x: 72, y: 2168, w: 160, h: 64 })
+  await element(page, 'Button').click()
+  await page.keyboard.press('Shift+ArrowDown')
+  await expect.poll(rect).toEqual({ x: 72, y: 2176, w: 160, h: 64 })
+
+  await expect(page.getByText('Saved in this browser')).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: 'Edit Screen 2' }).click()
+  await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight })
+  await expect.poll(rect).toEqual({ x: 72, y: 2176, w: 160, h: 64 })
+  await page.getByRole('button', { name: 'Back to board' }).click()
+
+  await expect(node(page, 'Screen 2').getByText('Cut off here.')).toBeVisible()
+  await node(page, 'Screen 2').hover()
+  const handle = await boxOf(page.getByTestId('source-Button'))
+  const target = await boxOf(node(page, 'Screen 1'))
+  await drag(page, [handle.x + handle.width / 2, handle.y + handle.height / 2], [target.x + target.width / 2, target.y + 60])
+  await expect(page.getByRole('button', { name: /^Link from Screen 2 to Screen 1/ })).toBeVisible()
 })

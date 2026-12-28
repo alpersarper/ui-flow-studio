@@ -4,11 +4,16 @@ import { useEffect, useState, type KeyboardEvent } from 'react'
 import { analyzeScreen, liveComponents, STATE_LABELS } from '@/core'
 import { openEditor } from '@/editor/focus'
 import { ScreenPreview } from '@/preview'
+import type { ComponentElement } from '@/model'
 import { useProjectStore } from '@/store'
 
 export type ScreenNodeType = Node<Record<string, never>, 'screen'>
 export const SCREEN_HANDLE = 'screen'
 const WIDTH = 360
+/** Taller previews are cut off here. */
+const MAX_HEIGHT = 480
+/** Handles of elements below the cut line up along the bottom edge, this far apart. */
+const CUT_SPACING = 22
 
 const CHIP = {
   missing: 'border-dashed border-undecided bg-undecided-soft text-undecided font-semibold',
@@ -52,6 +57,15 @@ export function ScreenNode({ id, selected }: NodeProps<ScreenNodeType>) {
   const scale = WIDTH / screen.size.width
   const live = new Set(liveComponents(screen).map((e) => e.id))
   const sources = screen.elements.filter((e) => e.kind === 'component' && (live.has(e.id) || links.some((l) => l.sourceElementId === e.id)))
+  const fullHeight = screen.size.height * scale
+  const height = Math.min(fullHeight, MAX_HEIGHT)
+  const below = sources.filter((e) => e.kind === 'component' && (e.rect.y + e.rect.height / 2) * scale > height - 8).map((e) => e.id)
+  const handleAt = (e: ComponentElement) => {
+    const i = below.indexOf(e.id)
+    return i < 0
+      ? { left: Math.min(WIDTH, (e.rect.x + e.rect.width) * scale), top: (e.rect.y + e.rect.height / 2) * scale }
+      : { left: WIDTH - i * CUT_SPACING, top: height }
+  }
 
   return (
     <div data-testid={`screen-node-${screen.name}`} className={`group rounded-xl border bg-surface shadow-sm ${selected ? 'border-accent ring-2 ring-accent' : 'border-line'}`} style={{ width: WIDTH + 2 }}>
@@ -73,15 +87,20 @@ export function ScreenNode({ id, selected }: NodeProps<ScreenNodeType>) {
         <button type="button" className="btn nodrag h-7 px-2 text-xs" aria-label={`Edit ${screen.name}`} onClick={() => openEditor(id)}><Pencil size={12} aria-hidden />Edit</button>
         <Handle type="source" id={SCREEN_HANDLE} position={Position.Right} className={HANDLE} {...asButton(SCREEN_HANDLE, `the whole screen ${screen.name}`)} />
       </div>
-      <div className="relative border-y border-line" style={{ height: screen.size.height * scale + 2 }}>
-        <div className="pointer-events-none overflow-hidden" inert>
+      <div className="relative border-y border-line" style={{ height: height + 2 }}>
+        <div className="pointer-events-none overflow-hidden" style={{ height }} inert>
           <ScreenPreview screen={screen} catalog={catalog} state="filled" width={WIDTH} />
         </div>
+        {fullHeight > MAX_HEIGHT && (
+          <p className="pointer-events-none absolute inset-x-0 bottom-0 border-t-2 border-dashed border-muted bg-surface/95 py-1 pl-3 text-xs font-medium">
+            Cut off here. Open the screen to see the rest.
+          </p>
+        )}
         {sources.map((e) => e.kind === 'component' && (
           <Handle
             key={e.id} type="source" id={e.id} position={Position.Right} className={`${HANDLE} z-[1]`} {...asButton(e.id, e.label)}
             data-testid={`source-${e.label}`}
-            style={{ left: Math.min(WIDTH, (e.rect.x + e.rect.width) * scale), top: (e.rect.y + e.rect.height / 2) * scale, right: 'auto' }}
+            style={{ ...handleAt(e), right: 'auto', transform: 'translate(-50%, -50%)' }}
           />
         ))}
       </div>
