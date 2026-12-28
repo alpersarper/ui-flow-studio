@@ -47,13 +47,13 @@ export function analyzeScreen(screen: Screen, catalog: Catalog): Requirement[] {
 
   if (live.length) need('filled', live, 'The happy path everyone already pictures.')
   if (loads.length) {
-    need('loading', loads, `${names(loads)} waits for data.`)
-    need('slow', loads, `${names(loads)} may take longer than people are willing to wait.`)
+    need('loading', loads, `There is a wait before data arrives for ${names(loads)}.`)
+    need('slow', loads, `Data for ${names(loads)} may take longer than people are willing to wait.`)
   }
-  if (collections.length) need('empty', collections, `${names(collections)} can have zero items.`)
+  if (collections.length) need('empty', collections, `There may be zero items in ${names(collections)}.`)
   if (collections.length && filters.length) need('filtered-empty', [...collections, ...filters], `${names(filters)} can hide every item in ${names(collections)}. That is not the same as having none.`)
-  if (loads.length > 1) need('partial', loads, `${names(loads)} load separately, so one can fail while the others work.`)
-  if (long.length) need('long-content', long, `${names(long)} shows text or volume you do not control.`)
+  if (loads.length > 1) need('partial', loads, `Data for ${names(loads)} loads separately, so one part can fail while the rest works.`)
+  if (long.length) need('long-content', long, `You do not control how much text or how many items end up in ${names(long)}.`)
   if (loads.length) {
     need('error', loads, `The request behind ${names(loads)} can fail.`)
     need('timeout', loads, `The request behind ${names(loads)} may never answer.`)
@@ -63,9 +63,9 @@ export function analyzeScreen(screen: Screen, catalog: Catalog): Requirement[] {
   }
   if (loads.length || mutates.length) need('offline', [...new Set([...loads, ...mutates])], 'The connection can drop while this screen is open.')
   if (inputs.length) need('validation', inputs, `People will enter something ${names(inputs)} cannot accept.`)
-  if (destructive.length) need('confirm', destructive, `${names(destructive)} cannot be undone.`)
+  if (destructive.length) need('confirm', destructive, `There is no undo for ${names(destructive)}.`)
   if (mutates.length) {
-    need('submitting', mutates, `${names(mutates)} takes time, and people click twice.`)
+    need('submitting', mutates, `The change behind ${names(mutates)} takes time, and people click twice.`)
     need('submit-error', mutates, `The change behind ${names(mutates)} can be rejected.`)
     need('submit-success', mutates, `People need to know ${names(mutates)} worked.`)
   }

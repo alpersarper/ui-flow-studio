@@ -95,7 +95,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     removeElement: (screenId, elementId) => edit((p) => ({
       ...p,
       screens: p.screens.map((s) => (s.id === screenId ? { ...s, elements: s.elements.filter((e) => e.id !== elementId) } : s)),
-      links: p.links.filter((l) => l.sourceElementId !== elementId),
+      links: p.links.filter((l) => l.sourceScreenId !== screenId || l.sourceElementId !== elementId),
     })),
     addLink: (link) => {
       const same = get().project.links.find((l) => l.sourceScreenId === link.sourceScreenId && l.sourceElementId === link.sourceElementId && l.targetScreenId === link.targetScreenId)
