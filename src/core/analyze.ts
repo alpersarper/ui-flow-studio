@@ -9,6 +9,8 @@ export interface Requirement {
   /** Elements that cause it. */
   elementIds: string[]
   status: RequirementStatus
+  /** Read this instead of screen.decisions: it includes defaults. */
+  decision?: StateDecision
 }
 
 export interface Coverage { required: number; decided: number; missing: number }
@@ -33,7 +35,9 @@ export function analyzeScreen(screen: Screen, catalog: Catalog): Requirement[] {
   const having = (...traits: Trait[]) => live.filter((e) => traits.every((t) => effectiveTraits(e, catalog).includes(t)))
   const out: Requirement[] = []
   const need = (kind: StateKind, els: ComponentElement[], reason: string) => {
-    out.push({ kind, reason, elementIds: els.map((e) => e.id), status: screen.decisions[kind]?.status ?? 'missing' })
+    // Drawing the screen is the decision for the happy path, so it never counts as a gap.
+    const decision = screen.decisions[kind] ?? (kind === 'filled' ? { status: 'standard' as const } : undefined)
+    out.push({ kind, reason, elementIds: els.map((e) => e.id), status: decision?.status ?? 'missing', decision })
   }
 
   const loads = having('loads-data')

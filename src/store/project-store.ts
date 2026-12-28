@@ -71,7 +71,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     addScreen: (patch) => {
       const id = newId()
       edit((p) => {
-        const right = Math.max(0, ...p.screens.map((s) => s.position.x + 520))
+        const right = Math.max(0, ...p.screens.map((s) => s.position.x + 700))
         const screen: Screen = {
           name: `Screen ${p.screens.length + 1}`, purpose: '', position: { x: right, y: p.screens[0]?.position.y ?? 0 },
           size: { width: 1280, height: 800 }, elements: [], decisions: {}, ...patch, id,

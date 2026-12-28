@@ -55,7 +55,7 @@ describe('analyzeScreen', () => {
   })
 
   it('reflects decisions and counts coverage', () => {
-    const s = screen([element('b', 'action-button')], { filled: { status: 'standard' }, offline: { status: 'skipped', reason: 'r' }, loading: { status: 'standard' } })
+    const s = screen([element('b', 'action-button')], { offline: { status: 'skipped', reason: 'r' }, loading: { status: 'standard' } })
     const reqs = analyzeScreen(s, defaultCatalog)
     expect(reqs.map((r) => r.status)).toEqual(['standard', 'missing', 'skipped', 'missing', 'missing', 'missing'])
     // The stale "loading" decision is not required and must not count.
@@ -68,7 +68,7 @@ describe('analyzeScreen', () => {
     expect(first!.missing).toBe(0)
     expect(second!.decided).toBeGreaterThan(0)
     expect(second!.missing).toBeGreaterThan(0)
-    expect(third!.decided).toBe(0)
+    expect(third!.decided).toBe(1) // only the drawn happy path
     expect(projectCoverage(p).missing).toBe(second!.missing + third!.missing)
   })
 })

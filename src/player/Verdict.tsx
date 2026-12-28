@@ -23,7 +23,7 @@ export function Verdict({ player, requirement }: { player: Player; requirement: 
       </div>
     )
   }
-  const decision = screen.decisions[requirement.kind]
+  const decision = requirement.decision
   if (!decision) return null
   const kind = decision.status === 'skipped' ? 'skipped' : decision.status === 'custom' ? 'custom decision' : 'team standard'
   return (

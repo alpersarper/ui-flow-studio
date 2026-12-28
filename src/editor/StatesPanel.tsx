@@ -38,7 +38,7 @@ export function StatesPanel({ screen, previewState, onPreview }: Props) {
           <ul className="space-y-2">
             {requirements.map((r) => (
               <StateCard
-                key={r.kind} screenId={screen.id} requirement={r} decision={screen.decisions[r.kind]} standard={standard}
+                key={r.kind} screenId={screen.id} requirement={r} decision={r.decision} standard={standard}
                 selected={previewState === r.kind} fresh={fresh.has(r.kind)} onPreview={() => onPreview(r.kind)}
               />
             ))}

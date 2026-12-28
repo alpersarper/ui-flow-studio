@@ -145,7 +145,7 @@ function timelineTable(s: ScreenInfo, title: string, scenario: Scenario): string
 function stateScreen(s: ScreenInfo): string {
   const { screen, reqs, standard } = s
   const matrix = reqs.map((r) => {
-    const decision = screen.decisions[r.kind]
+    const decision = r.decision
     return [
       STATE_LABELS[r.kind],
       decision ? cell(decisionText(r.kind, decision, standard)) : 'Not decided. Ask before building.',
@@ -228,7 +228,7 @@ function acceptanceScreen(m: Model, s: ScreenInfo): string {
   const blocked: string[] = []
   const skipped: string[] = []
   for (const r of s.reqs) {
-    const decision = s.screen.decisions[r.kind]
+    const decision = r.decision
     const label = STATE_LABELS[r.kind]
     if (!decision) blocked.push(`BLOCKED, ${label}: undecided. ${r.reason}`)
     else if (decision.status === 'skipped') skipped.push(`${label}: ${oneLine(decision.reason)}`)
