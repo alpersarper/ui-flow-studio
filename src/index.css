@@ -1,0 +1,47 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/instrument-sans';
+@import '@fontsource-variable/jetbrains-mono';
+
+@theme {
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* Surfaces: board is the table, surface is paper on it. */
+  --color-board: #e9ecef;
+  --color-surface: #ffffff;
+  --color-sunken: #f4f6f7;
+  --color-line: #d5dade;
+  --color-ink: #16202a;
+  --color-muted: #5b6874;
+
+  --color-accent: #2456d6;
+  --color-accent-soft: #e6ecfb;
+
+  /* Reserved: red only ever means "nobody has decided this". */
+  --color-undecided: #c8321f;
+  --color-undecided-soft: #fcebe8;
+  --color-decided: #1f7a4d;
+  --color-decided-soft: #e5f3eb;
+  --color-skipped: #6b7680;
+
+  /* Element intents. */
+  --color-new: #0b7f8a;
+  --color-change: #9a6200;
+  --color-remove: #6b7680;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-board text-ink font-sans text-sm antialiased; }
+button:not(:disabled), [role='button'] { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+@utility btn {
+  @apply inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 font-medium whitespace-nowrap hover:bg-sunken disabled:opacity-45;
+}
+@utility btn-primary {
+  @apply inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-accent px-3 font-medium whitespace-nowrap text-white hover:brightness-110 disabled:opacity-45;
+}
+@utility field {
+  @apply w-full rounded-md border border-line bg-surface px-2.5 py-1.5 placeholder:text-muted;
+}

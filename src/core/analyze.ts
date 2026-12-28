@@ -1,0 +1,86 @@
+import type { Catalog, ComponentElement, Project, Screen, StateDecision, StateKind, Trait } from '@/model'
+
+export type RequirementStatus = 'missing' | StateDecision['status']
+
+export interface Requirement {
+  kind: StateKind
+  /** Why this state exists, in words a teammate can argue with. */
+  reason: string
+  /** Elements that cause it. */
+  elementIds: string[]
+  status: RequirementStatus
+}
+
+export interface Coverage { required: number; decided: number; missing: number }
+
+export function effectiveTraits(element: ComponentElement, catalog: Catalog): Trait[] {
+  return element.traits ?? catalog.components.find((c) => c.id === element.componentId)?.traits ?? []
+}
+
+/** Components that will exist once the feature ships: everything except the ones marked for removal. */
+export function liveComponents(screen: Screen): ComponentElement[] {
+  return screen.elements.filter((e): e is ComponentElement => e.kind === 'component' && e.intent !== 'remove')
+}
+
+const names = (els: ComponentElement[]) => {
+  const labels = [...new Set(els.map((e) => e.label))]
+  return labels.length > 2 ? `${labels.slice(0, 2).join(', ')} and ${labels.length - 2} more` : labels.join(' and ')
+}
+
+/** Single entry point for scope analysis. A model-backed analyzer can replace it with the same signature. */
+export function analyzeScreen(screen: Screen, catalog: Catalog): Requirement[] {
+  const live = liveComponents(screen)
+  const having = (...traits: Trait[]) => live.filter((e) => traits.every((t) => effectiveTraits(e, catalog).includes(t)))
+  const out: Requirement[] = []
+  const need = (kind: StateKind, els: ComponentElement[], reason: string) => {
+    out.push({ kind, reason, elementIds: els.map((e) => e.id), status: screen.decisions[kind]?.status ?? 'missing' })
+  }
+
+  const loads = having('loads-data')
+  const collections = having('collection')
+  const filters = having('filterable')
+  const long = having('long-content')
+  const inputs = having('user-input')
+  const mutates = having('mutates')
+  const destructive = having('destructive')
+  const permissioned = having('permissioned')
+
+  if (live.length) need('filled', live, 'The happy path everyone already pictures.')
+  if (loads.length) {
+    need('loading', loads, `${names(loads)} waits for data.`)
+    need('slow', loads, `${names(loads)} may take longer than people are willing to wait.`)
+  }
+  if (collections.length) need('empty', collections, `${names(collections)} can have zero items.`)
+  if (collections.length && filters.length) need('filtered-empty', [...collections, ...filters], `${names(filters)} can hide every item in ${names(collections)}. That is not the same as having none.`)
+  if (loads.length > 1) need('partial', loads, `${names(loads)} load separately, so one can fail while the others work.`)
+  if (long.length) need('long-content', long, `${names(long)} shows text or volume you do not control.`)
+  if (loads.length) {
+    need('error', loads, `The request behind ${names(loads)} can fail.`)
+    need('timeout', loads, `The request behind ${names(loads)} may never answer.`)
+  }
+  if (loads.length || permissioned.length) {
+    need('unauthorized', permissioned.length ? permissioned : loads, permissioned.length ? `Not everyone may use ${names(permissioned)}.` : `The server can refuse access to ${names(loads)}.`)
+  }
+  if (loads.length || mutates.length) need('offline', [...new Set([...loads, ...mutates])], 'The connection can drop while this screen is open.')
+  if (inputs.length) need('validation', inputs, `People will enter something ${names(inputs)} cannot accept.`)
+  if (destructive.length) need('confirm', destructive, `${names(destructive)} cannot be undone.`)
+  if (mutates.length) {
+    need('submitting', mutates, `${names(mutates)} takes time, and people click twice.`)
+    need('submit-error', mutates, `The change behind ${names(mutates)} can be rejected.`)
+    need('submit-success', mutates, `People need to know ${names(mutates)} worked.`)
+  }
+  return out
+}
+
+export function screenCoverage(screen: Screen, catalog: Catalog): Coverage {
+  const reqs = analyzeScreen(screen, catalog)
+  const missing = reqs.filter((r) => r.status === 'missing').length
+  return { required: reqs.length, decided: reqs.length - missing, missing }
+}
+
+export function projectCoverage(project: Project): Coverage {
+  return project.screens.map((s) => screenCoverage(s, project.catalog)).reduce<Coverage>(
+    (a, b) => ({ required: a.required + b.required, decided: a.decided + b.decided, missing: a.missing + b.missing }),
+    { required: 0, decided: 0, missing: 0 },
+  )
+}
