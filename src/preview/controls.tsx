@@ -1,7 +1,7 @@
 import { ChevronDown, CircleAlert, CircleCheck, Search, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Archetype, Trait } from '@/model'
-import { LONG } from './content'
+import { LONG, formFields, submitLabel } from './content'
 import { Spinner } from './pieces'
 import type { Mode } from './view'
 
@@ -17,7 +17,6 @@ export interface ControlProps {
   filtered: boolean
 }
 
-const FIELDS = [['Name', 'Dana Whitfield'], ['Email', 'dana@example.com'], ['Amount', '4,820.00'], ['Reference', 'REF-20418'], ['Due date', 'May 14'], ['Notes', 'Net 30']] as const
 const box = 'flex min-w-0 items-center gap-2 rounded-md border bg-surface px-2.5'
 
 function Invalid({ children }: { children: ReactNode }) {
@@ -27,17 +26,18 @@ function Invalid({ children }: { children: ReactNode }) {
 function Form({ label, width, height, mode, disabled }: ControlProps) {
   const invalid = mode === 'validation'
   const busy = mode === 'submitting'
-  const notice = mode === 'submit-error' ? 'Not saved. Your input is still here.' : mode === 'submit-success' ? 'Saved.' : null
-  const columns = width >= 640 ? 2 : 1
+  const notice = mode === 'submit-error' ? 'Not sent. Your input is still here.' : mode === 'submit-success' ? 'Done.' : null
+  const fields = formFields(label)
+  const columns = width >= 640 && fields.length > 1 ? 2 : 1
   const rowH = invalid ? 76 : 60
-  const count = Math.min(FIELDS.length, Math.max(1, Math.floor((height - (height >= 160 ? 100 : 56) - (notice ? 30 : 0)) / rowH)) * columns)
+  const count = Math.min(fields.length, Math.max(1, Math.floor((height - (height >= 160 ? 100 : 56) - (notice ? 30 : 0)) / rowH)) * columns)
   const Icon = mode === 'submit-success' ? CircleCheck : CircleAlert
   return (
     <div className="flex h-full w-full flex-col gap-2 overflow-hidden rounded-lg border border-line bg-surface p-3">
       {height >= 160 && <p className="shrink-0 truncate font-semibold">{label}</p>}
       {notice && <p className="flex shrink-0 items-center gap-1.5 rounded-md border border-ink bg-sunken px-2 py-1 text-xs font-medium"><Icon size={14} className="shrink-0" aria-hidden /><span className="truncate">{notice}</span></p>}
       <div className="grid min-h-0 flex-1 content-start gap-x-3 gap-y-2 overflow-hidden" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
-        {FIELDS.slice(0, count).map(([name, value]) => (
+        {fields.slice(0, count).map(([name, value]) => (
           <div key={name} className="flex min-w-0 flex-col gap-0.5">
             <span className="truncate text-xs text-muted">{name}</span>
             <span className={`${box} h-8 text-[13px] ${invalid ? 'border-change' : 'border-line'} ${busy ? 'opacity-55' : ''}`}><span className="truncate">{invalid && name === 'Email' ? 'dana@' : value}</span></span>
@@ -46,7 +46,7 @@ function Form({ label, width, height, mode, disabled }: ControlProps) {
         ))}
       </div>
       <span className={`inline-flex h-8 shrink-0 items-center gap-1.5 self-end rounded-md bg-ink px-4 text-[13px] font-medium text-white ${disabled || busy ? 'opacity-45' : ''}`}>
-        {busy && <Spinner />}{busy ? 'Saving…' : 'Save'}
+        {busy && <Spinner />}{busy ? 'Sending…' : submitLabel(label)}
       </span>
     </div>
   )

@@ -14,9 +14,9 @@ export function ChromeBody({ archetype, label, height, long }: { archetype: Arch
   }
   if (archetype === 'nav') {
     return (
-      <div className="flex h-full w-full flex-col gap-1 overflow-hidden rounded-lg border border-line bg-sunken p-2">
+      <div className="flex h-full w-full flex-col gap-0.5 overflow-hidden border-r border-line p-2 text-muted">
         {items(label, ['Home', 'Records', 'Reports', 'Team', 'Settings']).map((t, i) => (
-          <span key={i} className={`shrink-0 truncate rounded-md px-2.5 py-1.5 text-[13px] font-medium ${i === 0 ? 'bg-surface' : 'text-muted'}`}>{t}</span>
+          <span key={i} className={`shrink-0 truncate rounded-md px-2.5 py-1.5 text-xs ${i === 0 ? 'bg-sunken' : ''}`}>{t}</span>
         ))}
       </div>
     )

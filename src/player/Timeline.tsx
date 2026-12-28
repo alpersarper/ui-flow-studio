@@ -21,6 +21,10 @@ export function Timeline({ player }: { player: Player }) {
   const current = stepAt(run.timeline, run.elapsedMs)
   const undecided = (s: TimelineStep['state']) => requirements.some((r) => r.kind === s && r.status === 'missing')
 
+  // A screen with nothing to load has no time to play through.
+  if (run.phase === 'load' && end === 0 && run.timeline[0]!.state === 'filled') {
+    return <p className="shrink-0 border-t border-line bg-surface px-3 py-2 text-muted">This screen has nothing to load, so there is no timeline. Use an action on it to start one.</p>
+  }
   const beyond = thresholds.filter(([, ms]) => ms > axis)
 
   return (
