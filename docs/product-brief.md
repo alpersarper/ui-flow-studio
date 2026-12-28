@@ -14,4 +14,7 @@ hangilerinin boş olduğunu gösterir. Kararlar ajanın uygulayacağı pakete d�
 **Çekirdek ayrım:** Ürün "çizimden UI üretmek" değil, **kapsamı görünür kılmak**. Çizim ve
 önizleme bunun aracı.
 
-**Rakipler:** araştırılmadı. Fark iddiası doğrulanmış sayılmamalı.
+**Rakipler** (`docs/competitors.md`, 2026-12-29; satıcı beyanlarına dayanır, ürünler denenmedi): "Her
+ekranın state'leri + ajana paket" tek başına fark değil; Figr ve Mowgli bunu sattığını söylüyor. Bulunamayan, yani
+savunulabilecek kısım: kararsız olanın kuralla ve nedeniyle çıkarılması, karar verilene kadar kırmızı kalması ve sebebi
+değişince yeniden açılması. Başlık bu olmalı, "state'leri gösteriyoruz" değil.

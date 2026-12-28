@@ -4,7 +4,7 @@
 | --- | --- | --- | --- | --- |
 | 1 | Kesit: çiz → bağla → kapsa → oynat → paketle | Ürünün özü kapsamı görünür kılmak | Çizimden AI ile UI üretmek | Düşük; önizleme `src/preview` arkasında |
 | 2 | State'ler kural tabanlı çıkarılır | Anahtarsız, tekrarlanabilir, test edilebilir; her state nedenini söyler | Model çağrısı | Düşük; `analyzeScreen` arayüzü sabit |
-| 3 | Akış için React Flow, ekran üstü çizim için kendi hafif katmanımız | Çizilen şey yapısal kalır (component, rect, niyet). MIT | tldraw (üretimde lisans anahtarı ister; güncel koşul doğrulanmadı), Excalidraw (serbest şekilleri yorumlamak gerekir) | Orta; `src/board` ve `src/editor` yeniden yazılır, model kalır |
+| 3 | Akış için React Flow, ekran üstü çizim için kendi hafif katmanımız | Çizilen şey yapısal kalır (component, rect, niyet). MIT | tldraw (üretimde lisans anahtarı ister; 2026-12-29'da doğrulandı: `docs/competitors.md`), Excalidraw (serbest şekilleri yorumlamak gerekir) | Orta; `src/board` ve `src/editor` yeniden yazılır, model kalır |
 | 4 | Bağımsız web uygulaması, sunucu yok, veri tarayıcıda | Tek komutla çalışır, şirket verisi dışarı çıkmaz | Miro/Excalidraw eklentisi | Orta; `core` ve `model` aynen taşınır |
 | 5 | Arayüz ve paket İngilizce, dokümanlar Türkçe | Paketi ajan okuyacak; portfolyoda da kullanılır | Türkçe arayüz | Düşük-orta; metinler component'lerde gömülü |
 | 6 | Önizleme genel component'lerle çizilir; gerçek kütüphane yalnızca metadata (ad, import, prop, trait) | Gerçek paketi yüklemek sandbox ister, geceye sığmaz | Sandpack/Vite sandbox | Düşük; renderer archetype'a göre ayrılmış |
@@ -19,6 +19,6 @@
 | 15 | Mevcut ekran görüntüleri pakete girer | Ajan bugünkü ekranı görmeden değişikliği yapamaz. Paketi paylaşan, görüntüyü de paylaştığını bilmeli | Yalnızca proje dosyasında tutmak | Çok düşük |
 
 ## Bilerek yapılmayanlar
-- **Rakip analizi:** yapılmadı. "Fark" iddiası doğrulanmış değil.
+- **Rakipleri denemek:** analiz satıcı sayfalarına dayanıyor; Figr ve Mowgli hesap açıp denenmedi.
 - **"Use standard for all" düğmesi duruyor:** hız için gerekli, ama okumadan geçmeyi de kolaylaştırıyor.
   Gerçek kullanımda herkes yalnızca buna basıyorsa ürün işe yaramıyor demektir.
