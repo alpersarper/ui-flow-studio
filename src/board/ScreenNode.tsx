@@ -1,7 +1,7 @@
 import { Handle, Position, useConnection, useUpdateNodeInternals, type Node, type NodeProps } from '@xyflow/react'
 import { Check, Minus, Pencil, Play } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { analyzeScreen, liveComponents, STATE_LABELS } from '@/core'
+import { analyzeScreen, liveComponents, screenQuestions, STATE_LABELS } from '@/core'
 import { openEditor } from '@/editor/focus'
 import { ScreenPreview } from '@/preview'
 import type { ComponentElement } from '@/model'
@@ -22,8 +22,8 @@ const CHIP = {
   skipped: 'border-line text-skipped line-through',
 }
 
-/** Handles only need to be visible while pointing at the node; they stay mounted so links have an anchor. */
-const HANDLE = 'size-3.5! border-2! border-surface! bg-accent! opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+/** Handles stay mounted so links have an anchor; they show on the node being pointed at or selected. */
+const HANDLE = 'size-5! border-2! border-surface! bg-accent! shadow group-hover:opacity-100 focus-visible:opacity-100'
 
 export function ScreenNode({ id, selected }: NodeProps<ScreenNodeType>) {
   const screen = useProjectStore((s) => s.project.screens.find((x) => x.id === id))
@@ -31,6 +31,8 @@ export function ScreenNode({ id, selected }: NodeProps<ScreenNodeType>) {
   const isStart = useProjectStore((s) => s.project.startScreenId === id)
   const links = useProjectStore((s) => s.project.links)
   const connecting = useConnection((c) => c.inProgress)
+  // Until the first link exists, the dots are the only clue to how it is made.
+  const unlinked = useProjectStore((s) => s.project.screens.length > 1 && !s.project.links.length)
   const updateNodeInternals = useUpdateNodeInternals()
   // Undo can move elements while the node is mounted; the handle anchors must follow.
   useEffect(() => updateNodeInternals(id), [screen?.elements, links, id, updateNodeInternals])
@@ -55,6 +57,8 @@ export function ScreenNode({ id, selected }: NodeProps<ScreenNodeType>) {
   const requirements = analyzeScreen(screen, catalog)
   const missing = requirements.filter((r) => r.status === 'missing').length
   const scale = WIDTH / screen.size.width
+  const questions = screenQuestions(screen).length
+  const handle = `${HANDLE} ${selected || unlinked ? '' : 'opacity-0'}`
   const live = new Set(liveComponents(screen).map((e) => e.id))
   const sources = screen.elements.filter((e) => e.kind === 'component' && (live.has(e.id) || links.some((l) => l.sourceElementId === e.id)))
   const fullHeight = screen.size.height * scale
@@ -74,18 +78,21 @@ export function ScreenNode({ id, selected }: NodeProps<ScreenNodeType>) {
         type="target" position={Position.Left} isConnectableStart={false}
         className={`absolute! inset-0! z-10 size-full! transform-none! rounded-xl! border-0! bg-transparent! ${connecting ? '' : 'pointer-events-none!'}`}
       />
-      <div className="relative flex items-center gap-2 px-3 py-2">
-        <h3 className="truncate font-semibold">{screen.name}</h3>
-        {isStart ? (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-soft px-2 text-xs font-medium"><Play size={10} aria-hidden />Start</span>
-        ) : (
-          <button type="button" className={`nodrag shrink-0 text-xs text-muted underline ${selected ? '' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'}`} onClick={() => useProjectStore.getState().updateProject({ startScreenId: id })}>Set as start</button>
-        )}
-        <span className={`ml-auto shrink-0 text-xs font-semibold ${missing ? 'text-undecided' : 'text-decided'}`}>
+      <div className="relative px-3 py-2">
+        <div className="flex items-center gap-2">
+          <h3 className="min-w-0 truncate font-semibold">{screen.name}</h3>
+          {isStart ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-soft px-2 text-xs font-medium"><Play size={10} aria-hidden />Start</span>
+          ) : (
+            <button type="button" className="btn nodrag h-6 px-2 text-xs text-muted" onClick={() => useProjectStore.getState().updateProject({ startScreenId: id })}>Set as start</button>
+          )}
+          <button type="button" className="btn nodrag ml-auto h-7 px-2 text-xs" aria-label={`Edit ${screen.name}`} onClick={() => openEditor(id)}><Pencil size={12} aria-hidden />Edit</button>
+        </div>
+        <p className={`text-xs font-semibold ${missing || questions ? 'text-undecided' : 'text-decided'}`}>
           {missing ? `${missing} undecided` : requirements.length ? 'Decided' : 'Empty'}
-        </span>
-        <button type="button" className="btn nodrag h-7 px-2 text-xs" aria-label={`Edit ${screen.name}`} onClick={() => openEditor(id)}><Pencil size={12} aria-hidden />Edit</button>
-        <Handle type="source" id={SCREEN_HANDLE} position={Position.Right} className={HANDLE} {...asButton(SCREEN_HANDLE, `the whole screen ${screen.name}`)} />
+          {questions > 0 && `, ${questions} open ${questions === 1 ? 'question' : 'questions'}`}
+        </p>
+        <Handle type="source" id={SCREEN_HANDLE} position={Position.Right} className={handle} {...asButton(SCREEN_HANDLE, `the whole screen ${screen.name}`)} />
       </div>
       <div className="relative border-y border-line" style={{ height: height + 2 }}>
         <div className="pointer-events-none overflow-hidden" style={{ height }} inert>
@@ -98,7 +105,7 @@ export function ScreenNode({ id, selected }: NodeProps<ScreenNodeType>) {
         )}
         {sources.map((e) => e.kind === 'component' && (
           <Handle
-            key={e.id} type="source" id={e.id} position={Position.Right} className={`${HANDLE} z-[1]`} {...asButton(e.id, e.label)}
+            key={e.id} type="source" id={e.id} position={Position.Right} className={`${handle} z-[1]`} {...asButton(e.id, e.label)}
             data-testid={`source-${e.label}`}
             style={{ ...handleAt(e), right: 'auto', transform: 'translate(-50%, -50%)' }}
           />

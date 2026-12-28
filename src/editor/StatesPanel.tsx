@@ -4,15 +4,18 @@ import { analyzeScreen, decisionText, effectiveStandard, STATE_LABELS, standardT
 import type { Screen, Standard, StateDecision, StateKind } from '@/model'
 import { useProjectStore } from '@/store'
 import { clearDraft, useDrafts, writeDraft, type DraftForm } from './drafts'
+import { openQuestions, QuestionsPanel } from './QuestionsPanel'
 import { TimingPanel } from './TimingPanel'
 
 interface Props {
   screen: Screen
   previewState: StateKind
   onPreview(state: StateKind): void
+  /** Shows the note a question was written in. */
+  onSelectElement(id: string): void
 }
 
-export function StatesPanel({ screen, previewState, onPreview }: Props) {
+export function StatesPanel({ screen, previewState, onPreview, onSelectElement }: Props) {
   const catalog = useProjectStore((s) => s.project.catalog)
   const projectStandard = useProjectStore((s) => s.project.standard)
   const standard = effectiveStandard(projectStandard, screen)
@@ -22,6 +25,8 @@ export function StatesPanel({ screen, previewState, onPreview }: Props) {
   const again = requirements.filter((r) => r.previous).length
   /** What the bulk button will really decide: it never replaces a written decision. */
   const bulk = missing - again
+  const questions = openQuestions(screen).length
+  const asked = questions ? `, ${questions} open ${questions === 1 ? 'question' : 'questions'}` : ''
   const fresh = useFresh(requirements)
 
   // Deciding removes the button that had focus; move on to the next open question.
@@ -46,13 +51,14 @@ export function StatesPanel({ screen, previewState, onPreview }: Props) {
 
   return (
     <div ref={rootRef} className="space-y-3 p-3">
+      <QuestionsPanel screen={screen} onSelect={onSelectElement} />
       {requirements.length === 0 ? (
         <p className="text-muted">Place a component on the screen. The states you have to decide will appear here.</p>
       ) : (
         <>
           <div className="space-y-2">
-            <p role="status" tabIndex={-1} data-testid="state-count" className={`text-base font-semibold ${missing ? 'text-undecided' : 'text-decided'}`}>
-              {missing ? `${missing} of ${requirements.length} states undecided` : `All ${requirements.length} states decided`}
+            <p role="status" tabIndex={-1} data-testid="state-count" className={`text-base font-semibold ${missing || questions ? 'text-undecided' : 'text-decided'}`}>
+              {missing ? `${missing} of ${requirements.length} states undecided` : `All ${requirements.length} states decided`}{asked}
             </p>
             {bulk > 0 && (
               <button type="button" className="btn w-full justify-center" onClick={acceptAll}>
@@ -64,7 +70,7 @@ export function StatesPanel({ screen, previewState, onPreview }: Props) {
           <ul className="space-y-2">
             {ordered.map((r) => (
               <StateCard
-                key={r.kind} screenId={screen.id} requirement={r} standard={standard} selected={previewState === r.kind} fresh={fresh.has(r.kind)}
+                key={r.kind} screenId={screen.id} requirement={r} parts={labelsOf(screen, r.elementIds)} standard={standard} selected={previewState === r.kind} fresh={fresh.has(r.kind)}
                 onPreview={() => onPreview(r.kind)} onDecided={() => moveOn(r.kind)}
               />
             ))}
@@ -75,6 +81,12 @@ export function StatesPanel({ screen, previewState, onPreview }: Props) {
     </div>
   )
 }
+
+const labelsOf = (screen: Screen, ids: string[]) => ids.flatMap((id) => screen.elements.flatMap((e) => (e.id === id && e.kind === 'component' ? [e.label] : [])))
+
+/** The lines a multi-part answer starts with, and the answer without the ones nobody filled in. */
+const template = (parts: string[]) => parts.map((p) => `${p}: `).join('\n')
+const written = (text: string, parts: string[]) => (parts.length > 1 ? text.split('\n').filter((line) => !parts.some((p) => line.trim() === `${p}:`)) : [text]).join('\n').trim()
 
 const undecidedFirst = (all: Requirement[]) => all.toSorted((a, b) => Number(b.status === 'missing') - Number(a.status === 'missing'))
 
@@ -100,6 +112,8 @@ const decisionOf = (form: DraftForm, text: string): StateDecision => (form === '
 interface CardProps {
   screenId: string
   requirement: Requirement
+  /** Labels of the elements that cause the state. */
+  parts: string[]
   standard: Standard
   selected: boolean
   fresh: boolean
@@ -107,7 +121,7 @@ interface CardProps {
   onDecided(): void
 }
 
-function StateCard({ screenId, requirement: { kind, reason, status, decision, previous }, standard, selected, fresh, onPreview, onDecided }: CardProps) {
+function StateCard({ screenId, requirement: { kind, reason, status, decision, previous }, parts, standard, selected, fresh, onPreview, onDecided }: CardProps) {
   const setDecision = useProjectStore((s) => s.setDecision)
   const draftKey = useProjectStore((s) => `${s.project.id}|${screenId}|${kind}`)
   const draft = useDrafts((all) => all[draftKey])
@@ -119,8 +133,11 @@ function StateCard({ screenId, requirement: { kind, reason, status, decision, pr
   const open = status === 'missing' || changing
   /** The earlier words: of the current decision, or of the one a new element reopened. */
   const earlier = decision ?? previous
-  const text = form ? (draft?.[form] ?? writtenText(earlier, form)) : ''
-  const hasDraft = !!(draft?.custom?.trim() || draft?.skipped?.trim())
+  const split = form === 'custom' && parts.length > 1
+  const start = form ? writtenText(earlier, form) || (split ? template(parts) : '') : ''
+  const text = form ? (draft?.[form] ?? start) : ''
+  const answer = split ? written(text, parts) : text.trim()
+  const hasDraft = !!(written(draft?.custom ?? '', parts) || draft?.skipped?.trim())
 
   // A state chosen on the board may be below the fold. Filled is the default, so it must not scroll the list away.
   useEffect(() => { if (selected && kind !== 'filled') ref.current?.scrollIntoView({ block: 'nearest' }) }, [selected, kind])
@@ -201,9 +218,9 @@ function StateCard({ screenId, requirement: { kind, reason, status, decision, pr
           className="mt-2 space-y-1.5"
           onSubmit={(e) => {
             e.preventDefault()
-            if (!text.trim()) return
+            if (!answer) return
             clearDraft(draftKey, form)
-            decide(decisionOf(form, text.trim()))
+            decide(decisionOf(form, answer))
           }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') closeForm()
@@ -212,10 +229,17 @@ function StateCard({ screenId, requirement: { kind, reason, status, decision, pr
         >
           <label className="block text-xs font-semibold">
             {form === 'custom' ? 'What happens instead' : 'Why it is not needed (required)'}
-            <textarea autoFocus required rows={3} className="field mt-1 text-sm font-normal" value={text} onChange={(e) => writeDraft(draftKey, form, e.target.value)} />
+            <textarea
+              autoFocus required rows={split ? Math.max(3, parts.length + 1) : 3} className="field mt-1 text-sm font-normal" value={text}
+              aria-describedby={split ? `${kind}-hint` : undefined}
+              // Start typing after the first label, not before it.
+              onFocus={(e) => { if (split && text === template(parts)) e.target.setSelectionRange(text.indexOf('\n'), text.indexOf('\n')) }}
+              onChange={(e) => (e.target.value === start ? clearDraft(draftKey, form) : writeDraft(draftKey, form, e.target.value))}
+            />
           </label>
+          {split && <p id={`${kind}-hint`} className="text-xs text-muted">Write one rule per part if they differ</p>}
           <div className="flex gap-1.5">
-            <button type="submit" className="btn-primary h-7 text-xs" disabled={!text.trim()}>Save</button>
+            <button type="submit" className="btn-primary h-7 text-xs" disabled={!answer}>Save</button>
             <button type="button" className="btn h-7 text-xs" onClick={closeForm}>Close</button>
             {draft?.[form] !== undefined && <button type="button" className="btn h-7 text-xs" onClick={() => { clearDraft(draftKey, form); closeForm() }}>Discard draft</button>}
           </div>

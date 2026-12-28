@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useReducer, useRef } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { analyzeScreen, buildTimeline, effectiveStandard, effectiveTraits, liveComponents, stepAt, type Phase, type Scenario, type TimelineStep } from '@/core'
 import type { Link, Project, Screen, StateKind } from '@/model'
 import { LINGER_MS, endMs, initialState, makeRun, outcomeOptions, playable, reducer, type PlayerState } from './logic'
 
 /** Survives leaving the view, so "Decide now" brings you back to the same spot. */
 let remembered: Pick<PlayerState, 'screenId' | 'trail' | 'load' | 'submit' | 'speed'> | null = null
+/** Where playing starts, when the user picked something other than the project's start screen. */
+let rememberedStart: string | null = null
 
 const STATIC: TimelineStep[] = [{ atMs: 0, state: 'filled', attempt: 1, note: 'Nothing to load' }]
 
@@ -22,7 +24,8 @@ export function usePlayer(project: Project) {
     const target = project.screens.find((s) => s.id === screenId)
     if (target) dispatch({ type: 'enter', screenId, trail, timeline: loadTimeline(project, target, load) })
   }
-  const startId = project.screens.find((s) => s.id === project.startScreenId)?.id ?? project.screens[0]?.id
+  const [from, setFrom] = useState(rememberedStart)
+  const startId = [from, project.startScreenId].find((id) => project.screens.some((s) => s.id === id)) ?? project.screens[0]?.id
 
   // First visit, and the current screen being deleted or the project replaced.
   useEffect(() => {
@@ -114,6 +117,13 @@ export function usePlayer(project: Project) {
       replay(phase === 'load' ? scenario : state.load)
     },
     restart: () => startId && enter(startId, []),
+    startId,
+    /** Plays from another screen without changing the project. */
+    startFrom: (id: string) => {
+      rememberedStart = id
+      setFrom(id)
+      enter(id, [])
+    },
     /** Goes back to the n-th screen of the trail. */
     backTo: (index: number) => {
       const id = state.trail[index]

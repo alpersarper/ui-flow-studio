@@ -1,4 +1,5 @@
-import { CircleAlert, CircleCheck, Lock, WifiOff } from 'lucide-react'
+import { CircleAlert, CircleCheck, CircleHelp, Lock, WifiOff, type LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { NoteElement, PenElement, Rect } from '@/model'
 import { ActionChip } from './pieces'
 
@@ -50,31 +51,41 @@ export function OfflineBanner({ hasData }: { hasData: boolean }) {
   )
 }
 
-export function Toast({ ok }: { ok: boolean }) {
-  const Icon = ok ? CircleCheck : CircleAlert
+const TOASTS = {
+  'submit-success': [CircleCheck, 'Done. Your change was saved.'],
+  'submit-error': [CircleAlert, 'Your change was not saved. Nothing you entered was lost.'],
+  'submit-timeout': [CircleHelp, 'We do not know whether your change went through.'],
+} as const
+
+export function Toast({ state }: { state: keyof typeof TOASTS }) {
+  const [Icon, text] = TOASTS[state]
   return (
     <p className="pointer-events-none absolute bottom-5 left-1/2 z-30 flex max-w-[90%] -translate-x-1/2 items-center gap-2 rounded-lg bg-ink px-4 py-2.5 font-medium whitespace-nowrap text-white shadow-lg">
       <Icon size={17} className="shrink-0" aria-hidden />
-      <span className="truncate">{ok ? 'Done. Your change was saved.' : 'Your change was not saved. Nothing you entered was lost.'}</span>
+      <span className="truncate">{text}</span>
     </p>
   )
 }
 
-/** Refusal of a change, shown at the component that sent it. */
-export function Denied({ rect, screen }: { rect: Rect; screen: { width: number } }) {
-  const inside = rect.height >= 120
+/** What became of a change, said at the component that sent it. */
+export function Callout({ rect, screen, icon: Icon, text, action }: { rect: Rect; screen: { width: number }; icon: LucideIcon; text: string; action?: ReactNode }) {
   const fromRight = rect.x + rect.width / 2 > screen.width / 2
   return (
     <div className="pointer-events-none absolute z-30" style={at(rect)}>
-      <p
+      <div
         role="alert" className={`absolute flex w-max max-w-[360px] items-center gap-2 rounded-lg bg-ink px-3 py-2 font-medium text-white shadow-lg ${fromRight ? 'right-0' : 'left-0'}`}
-        style={inside ? { bottom: 56 } : { top: rect.height + 8 }}
+        style={rect.height >= 120 ? { bottom: 56 } : { top: rect.height + 8 }}
       >
-        <Lock size={16} className="shrink-0" aria-hidden />You do not have permission to do this.
-      </p>
+        <Icon size={16} className="shrink-0" aria-hidden /><span className="min-w-0">{text}</span>
+        {action && <span className="pointer-events-auto shrink-0 text-ink">{action}</span>}
+      </div>
     </div>
   )
 }
+
+export const Denied = (props: { rect: Rect; screen: { width: number } }) => <Callout {...props} icon={Lock} text="You do not have permission to do this." />
+export const Unknown = ({ onCheck, ...props }: { rect: Rect; screen: { width: number }; onCheck?: () => void }) =>
+  <Callout {...props} icon={CircleHelp} text="We do not know whether this went through." action={<ActionChip onClick={onCheck}>Check again</ActionChip>} />
 
 interface DialogProps { name: string; title: string; detail: string; stay: string; go: string; onStay?: () => void; onGo?: () => void }
 

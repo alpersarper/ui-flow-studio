@@ -38,4 +38,5 @@ npm run verify   # tip denetimi, birim testler, build, Playwright (kurulu Google
 
 ## Dokümanlar
 
-`docs/product-brief.md`, `docs/mvp-plan.md`, `docs/decisions.md`, `docs/features/mvp.md`, `docs/review.md`.
+`docs/product-brief.md`, `docs/mvp-plan.md`, `docs/decisions.md`, `docs/features/mvp.md`,
+`docs/review.md`, `docs/trial.md` (ilk kullanıcı denemesi), `docs/competitors.md`, `docs/try-it.md` (15 dakikalık deneme).

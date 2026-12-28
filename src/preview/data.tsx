@@ -1,12 +1,14 @@
 import { FileQuestion, Inbox, Lock, SearchX, TriangleAlert, Unplug, WifiOff, type LucideIcon } from 'lucide-react'
 import type { Archetype } from '@/model'
-import { LONG, NAMES, STATUSES, amount, day, pick, seed } from './content'
+import { LONG, dataFields, seed } from './content'
 import { ActionChip, Bar, Message, surface } from './pieces'
 import type { Mode } from './view'
 
 export interface DataProps {
   archetype: Archetype
   label: string
+  /** The element's note, which may name columns. */
+  note: string
   width: number
   height: number
   mode: Mode
@@ -17,29 +19,29 @@ export interface DataProps {
 const rows = (height: number, header: number, row: number) => Math.max(1, Math.floor((height - header) / row))
 const COLUMNS = 'grid min-w-0 items-center gap-3 px-3 [&>span]:truncate'
 
-function Table({ label, width, height, mode }: DataProps) {
+function Table({ label, note, width, height, mode }: DataProps) {
   const long = mode === 'long'
-  const columns = width < 360 ? 2 : width < 560 ? 3 : 4
+  const fields = dataFields(label, note).slice(0, width < 360 ? 2 : width < 560 ? 3 : 5)
   const count = long ? rows(height, 68, 26) : Math.min(8, rows(height, 68, 36))
-  const template = { gridTemplateColumns: `minmax(0,2fr) repeat(${columns - 1}, minmax(0,1fr))` }
+  const template = { gridTemplateColumns: `minmax(0,2fr) repeat(${fields.length - 1}, minmax(0,1fr))` }
   const s = seed(label)
   return (
     <div className="flex h-full flex-col">
       {height >= 100 && <p className="shrink-0 truncate px-3 pt-2 font-semibold">{label}{long && <span className="font-normal text-muted"> · 1–{count} of 12,480</span>}</p>}
       <div className={`${COLUMNS} h-8 shrink-0 border-b border-line text-xs font-semibold text-muted`} style={template}>
-        {['Name', 'Status', 'Updated', 'Amount'].slice(0, columns).map((h) => <span key={h}>{h}</span>)}
+        {fields.map((f) => <span key={f.name}>{f.name}</span>)}
       </div>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className={`${COLUMNS} shrink-0 border-b border-line/60 text-[13px]`} style={{ ...template, height: long ? 26 : 36 }}>
-          <span className="font-medium">{long && i % 2 === 0 ? LONG : pick(NAMES, s + i)}</span>
-          {[pick(STATUSES, s + i), day(s + i), long ? '$9,999,999,999.00' : amount(s + i)].slice(0, columns - 1).map((v, j) => <span key={j}>{v}</span>)}
+          {fields.map((f, j) => <span key={f.name} className={j === 0 ? 'font-medium' : undefined}>{long && j === 0 && i % 2 === 0 ? LONG : f.value(s + i)}</span>)}
         </div>
       ))}
     </div>
   )
 }
 
-function List({ label, height, mode }: DataProps) {
+function List({ label, note, height, mode }: DataProps) {
+  const [first, ...others] = dataFields(label, note)
   const long = mode === 'long'
   const rowH = long ? 40 : 52
   const s = seed(label)
@@ -50,8 +52,8 @@ function List({ label, height, mode }: DataProps) {
         <div key={i} className="flex shrink-0 items-center gap-2.5 border-b border-line/60 px-3" style={{ height: rowH }}>
           <span className="size-7 shrink-0 rounded-full bg-sunken" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-medium">{long ? LONG : pick(NAMES, s + i)}</span>
-            {!long && <span className="block truncate text-xs text-muted">Updated {day(s + i)}</span>}
+            <span className="block truncate text-[13px] font-medium">{long ? LONG : first!.value(s + i)}</span>
+            {!long && <span className="block truncate text-xs text-muted">{others.slice(0, 2).map((f) => f.value(s + i)).join(' · ')}</span>}
           </span>
         </div>
       ))}
@@ -59,9 +61,9 @@ function List({ label, height, mode }: DataProps) {
   )
 }
 
-function Card({ label, width, height, mode }: DataProps) {
+function Card({ label, note, width, height, mode }: DataProps) {
   const long = mode === 'long'
-  const fields = [['Reference', 'REF-20418'], ['Owner', 'Dana Whitfield'], ['Status', 'Active'], ['Updated', 'May 14'], ['Total', '$4,820.00'], ['Region', 'North']]
+  const fields = dataFields(label, note).map((f) => [f.name, f.value(0)] as const)
   return (
     <div className="flex h-full flex-col gap-2 p-3">
       <p className="shrink-0 truncate text-base font-semibold">{long ? `${label}: ${LONG}` : label}</p>
@@ -154,7 +156,8 @@ const PROBLEMS: Partial<Record<Mode, { icon: LucideIcon; title: (label: string) 
 export function Problem({ mode, label, height, onRetry, onBack }: { mode: Mode; label: string; height: number; onRetry?: () => void; onBack?: () => void }) {
   const p = PROBLEMS[mode]
   if (!p) return null
-  const action = p.action && height >= 56 ? <ActionChip onClick={p.action === 'Retry' ? onRetry : p.action === 'Back to the list' ? onBack : undefined}>{p.action}</ActionChip> : undefined
+  // A way back is only offered when there is a list to go back to.
+  const action = p.action && height >= 56 && (mode !== 'not-found' || onBack) ? <ActionChip onClick={p.action === 'Retry' ? onRetry : p.action === 'Back to the list' ? onBack : undefined}>{p.action}</ActionChip> : undefined
   return <div className={surface}><Message icon={p.icon} title={p.title(label)} detail={p.detail} height={height} action={action} /></div>
 }
 

@@ -210,6 +210,9 @@ function Board() {
             <button type="button" className="btn shadow-sm" onClick={deleteSelected}><Trash2 size={15} aria-hidden />Delete {selectedLink ? 'link' : 'screen'}</button>
           )}
         </Panel>
+        {project.screens.length > 1 && !project.links.length && (
+          <Panel position="bottom-center" className="mb-4! rounded-lg border border-line bg-surface px-3 py-2 shadow-sm">Drag from a component's dot to another screen</Panel>
+        )}
         {selectedLink && <Panel position="bottom-center" className="mb-4!"><LinkPanel key={selectedLink.id} link={selectedLink} autoFocus={focusLink === selectedLink.id} onDelete={deleteSelected} /></Panel>}
         <Panel position="top-center" className="mt-12! space-y-2">
           {error && (

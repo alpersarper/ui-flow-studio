@@ -131,7 +131,7 @@ function Editor({ screen }: { screen: Screen }) {
           </div>
           <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
             {/* Stays mounted so half-written decisions survive a look at the selection. */}
-            <div hidden={shownTab !== 'states'}><StatesPanel screen={screen} previewState={previewState} onPreview={setPicked} /></div>
+            <div hidden={shownTab !== 'states'}><StatesPanel screen={screen} previewState={previewState} onPreview={setPicked} onSelectElement={(id) => select(id, true)} /></div>
             {shownTab === 'selection' && element && <SelectionPanel key={element.id} screen={screen} element={element} onDeleted={(name) => { select(null); deleted.announce(name); focus('[data-testid="canvas"]') }} />}
           </div>
         </aside>

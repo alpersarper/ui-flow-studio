@@ -4,7 +4,7 @@ import type { Trait } from '@/model'
 /** How one component looks in one screen state. */
 export type Mode =
   | 'normal' | 'pending' | 'skeleton' | 'empty' | 'no-match' | 'error' | 'timeout' | 'partial-error' | 'no-access' | 'hidden'
-  | 'long' | 'validation' | 'not-found' | 'offline-empty' | 'edited' | 'submitting' | 'submit-error' | 'submit-success'
+  | 'long' | 'validation' | 'not-found' | 'offline-empty' | 'edited' | 'submitting' | 'submit-error' | 'submit-timeout' | 'submit-success'
 
 export interface ViewContext {
   state: ScreenPreviewProps['state']
@@ -42,6 +42,7 @@ export function elementMode(id: string, traits: Trait[], { state, firstDataId, a
     case 'validation': return has('user-input') ? 'validation' : 'normal'
     case 'submitting':
     case 'submit-error':
+    case 'submit-timeout':
     case 'submit-success': return has('mutates') ? state : 'normal'
     default: return 'normal'
   }

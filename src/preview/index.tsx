@@ -5,7 +5,7 @@ import type { Catalog, ComponentElement, NoteElement, PenElement, Screen, StateK
 import { ChromeBody } from './chrome'
 import { ControlBody } from './controls'
 import { DataBody, Problem, isDataArchetype, isProblem } from './data'
-import { Denied, Dialog, IntentOutline, Note, OfflineBanner, PenStrokes, Removed, Toast, at } from './overlays'
+import { Denied, Dialog, IntentOutline, Note, OfflineBanner, PenStrokes, Removed, Toast, Unknown, at } from './overlays'
 import { ActionChip, surface } from './pieces'
 import { CLICKABLE, elementMode, type ViewContext } from './view'
 
@@ -24,10 +24,10 @@ export interface ScreenPreviewProps {
   onElementClick?: (elementId: string) => void
   onRetry?: () => void
   onCancel?: () => void
-  /** The link back shown for an item that no longer exists. */
+  /** The link back shown for an item that no longer exists; without it none is drawn. */
   onBack?: () => void
-  /** 'unauthorized' because this component's change was refused; the data stays. */
-  deniedId?: string
+  /** The component whose change is being answered. With 'unauthorized' it means the change was refused and the data stays. */
+  sentId?: string
   /** 'submitting' shows the change as already applied. */
   optimistic?: boolean
   /** false = offline before anything was loaded. */
@@ -36,7 +36,7 @@ export interface ScreenPreviewProps {
 
 export const ScreenPreview = memo(function ScreenPreview({
   screen, catalog, state, slowMessage = 'This is taking longer than usual.', width, showAnnotations = true, onElementClick, onRetry, onCancel,
-  onBack, deniedId, optimistic = false, hasData = true,
+  onBack, sentId, optimistic = false, hasData = true,
 }: ScreenPreviewProps) {
   const { size, screenshot } = screen
   const scale = width / size.width
@@ -45,12 +45,15 @@ export const ScreenPreview = memo(function ScreenPreview({
   const data = live.filter((e) => traits.get(e.id)!.includes('loads-data'))
   const context: ViewContext = {
     state, firstDataId: data[0]?.id, anyData: data.length > 0, anyPermissioned: live.some((e) => traits.get(e.id)!.includes('permissioned')),
-    refused: deniedId !== undefined, hasData,
+    refused: sentId !== undefined, hasData,
   }
   // The slow message appears once, where there is most room for it.
   const slowHost = data.toSorted((a, b) => b.rect.width * b.rect.height - a.rect.width * a.rect.height)[0]
   const destructive = live.find((e) => traits.get(e.id)!.includes('destructive'))
-  const denied = state === 'unauthorized' ? live.find((e) => e.id === deniedId) : undefined
+  const denied = state === 'unauthorized' ? live.find((e) => e.id === sentId) : undefined
+  // A form says it inline; anything smaller needs the message beside it.
+  const sent = state === 'submit-timeout' ? (live.find((e) => e.id === sentId) ?? live.find((e) => traits.get(e.id)!.includes('mutates'))) : undefined
+  const unknownAt = sent && catalog.components.find((c) => c.id === sent.componentId)?.archetype !== 'form' ? sent : undefined
   // A dialog covers the screen, so nothing under it can be reached.
   const blocked = state === 'confirm' || state === 'unsaved-changes'
 
@@ -70,11 +73,11 @@ export const ScreenPreview = memo(function ScreenPreview({
     const transparent = screenshot !== undefined && e.intent === 'existing' && mode === 'normal' && !disabled
     const body = () => {
       if (transparent) return null
-      if (isDataArchetype(archetype)) return <DataBody archetype={archetype} label={e.label} width={w} height={h} mode={mode} onRetry={onRetry} onBack={onBack} />
+      if (isDataArchetype(archetype)) return <DataBody archetype={archetype} label={e.label} note={e.note} width={w} height={h} mode={mode} onRetry={onRetry} onBack={onBack} />
       if (mode === 'pending' || mode === 'skeleton') return <div className={`${surface} ${mode === 'skeleton' ? 'animate-pulse bg-line' : ''}`} />
       if (isProblem(mode)) return <Problem mode={mode} label={e.label} height={h} onRetry={onRetry} onBack={onBack} />
       const inner = archetype === 'form' || archetype === 'button' || archetype === 'input' || archetype === 'select'
-        ? <ControlBody archetype={archetype} label={e.label} width={w} height={h} mode={mode} traits={own} disabled={disabled} filtered={state === 'filtered-empty' && own.includes('filterable')} optimistic={optimistic} />
+        ? <ControlBody archetype={archetype} label={e.label} note={e.note} onRetry={onRetry} width={w} height={h} mode={mode} traits={own} disabled={disabled} filtered={state === 'filtered-empty' && own.includes('filterable')} optimistic={optimistic} />
         : <ChromeBody archetype={archetype} label={e.label} height={h} long={mode === 'long'} />
       return screenshot ? <div className="h-full w-full bg-surface">{inner}</div> : inner
     }
@@ -111,7 +114,8 @@ export const ScreenPreview = memo(function ScreenPreview({
         {showAnnotations && <PenStrokes strokes={visible.filter((e): e is PenElement => e.kind === 'pen')} size={size} />}
         {state === 'offline' && <OfflineBanner hasData={hasData} />}
         {denied && <Denied rect={denied.rect} screen={size} />}
-        {(state === 'submit-error' || state === 'submit-success') && <Toast ok={state === 'submit-success'} />}
+        {unknownAt && <Unknown rect={unknownAt.rect} screen={size} onCheck={onRetry} />}
+        {(state === 'submit-error' || state === 'submit-timeout' || state === 'submit-success') && <Toast state={state} />}
         {state === 'confirm' && (
           <Dialog
             name={`Confirm: ${destructive?.label ?? 'Continue'}`} title={`${destructive?.label ?? 'Continue'}?`} detail="This cannot be undone."

@@ -28,10 +28,21 @@ export function Verdict({ player, requirement }: { player: Player; requirement: 
   }
   const decision = requirement.decision
   if (!decision) return null
-  const kind = decision.status === 'skipped' ? 'skipped' : decision.status === 'custom' ? 'custom decision' : 'team standard'
+  const text = decisionText(requirement.kind, decision, standard)
+  if (decision.status === 'standard') {
+    return (
+      <p className="text-muted">
+        <span className="font-medium text-ink">{name}, team standard:</span> {text}
+      </p>
+    )
+  }
+  // The preview cannot draw a written rule, so the rule has to be the louder of the two.
   return (
-    <p className="text-muted">
-      <span className="font-medium text-ink">{name}, {kind}:</span> {decisionText(requirement.kind, decision, standard)}
-    </p>
+    <div className="max-h-32 overflow-y-auto">
+      <p className="font-medium">
+        {name}, {decision.status === 'skipped' ? 'skipped' : 'custom decision'}: the drawing above is generic, {decision.status === 'skipped' ? 'and this is why nothing was designed' : 'your written rule is what counts'}.
+      </p>
+      <p className="mt-0.5 border-l-4 border-ink pl-2 text-base">{text}</p>
+    </div>
   )
 }

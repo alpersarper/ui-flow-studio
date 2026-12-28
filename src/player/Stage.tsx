@@ -1,6 +1,6 @@
 import { ArrowRight } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { effectiveTraits } from '@/core'
+import { effectiveTraits, liveComponents } from '@/core'
 import type { Link, Project, Screen } from '@/model'
 import { ScreenPreview } from '@/preview'
 import type { Player } from './usePlayer'
@@ -51,8 +51,12 @@ export function Stage({ player, project, screen, annotations }: { player: Player
       <span className="truncate">{name(l.targetScreenId)}{l.condition && <span className="font-normal text-muted"> when {l.condition}</span>}</span>
     </button>
   )
+  // The list to go back to: a linked screen, either way round, that shows a collection.
+  const listId = project.links
+    .flatMap((l) => (l.sourceScreenId === screen.id ? [l.targetScreenId] : l.targetScreenId === screen.id ? [l.sourceScreenId] : []))
+    .find((id) => project.screens.some((s) => s.id === id && s.id !== screen.id && liveComponents(s).some((e) => effectiveTraits(e, project.catalog).includes('collection'))))
   // Walking the list shows the general case; a run knows which change was refused and what had loaded.
-  const deniedId = !state.pinned && run?.phase === 'submit' ? (run.elementId ?? undefined) : undefined
+  const sentId = !state.pinned && run?.phase === 'submit' ? (run.elementId ?? undefined) : undefined
   const dismissable = state.confirmId || state.pinned === 'confirm' || state.pinned === 'unsaved-changes' || standard.allowCancel
   // Data from the previous attempt stays up while a retry is pending.
   const drawn = current === 'pending' && run?.stale ? 'filled' : current
@@ -72,8 +76,8 @@ export function Stage({ player, project, screen, annotations }: { player: Player
               screen={shown} catalog={project.catalog} state={drawn} slowMessage={standard.slowMessage} width={Math.max(0, width - 10)} showAnnotations={annotations}
               onElementClick={player.click} onRetry={player.retry}
               onCancel={dismissable ? () => dispatch(state.pinned ? { type: 'pin', state: null } : { type: 'cancel' }) : undefined}
-              onBack={state.trail.length ? () => player.backTo(state.trail.length - 1) : undefined}
-              deniedId={deniedId} optimistic={standard.optimisticUpdates} hasData={!!state.pinned || state.hadData}
+              onBack={listId ? () => player.follow([{ id: 'back', sourceScreenId: screen.id, sourceElementId: null, targetScreenId: listId, condition: '' }]) : undefined}
+              sentId={sentId} optimistic={standard.optimisticUpdates} hasData={!!state.pinned || state.hadData}
             />
           </div>
         </div>

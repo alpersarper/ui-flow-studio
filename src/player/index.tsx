@@ -36,6 +36,12 @@ export function PlayerView() {
         <div className="flex items-center gap-2 border-b border-line bg-surface px-3 py-1.5">
           <button type="button" className="btn" disabled={!state.trail.length} onClick={() => player.backTo(state.trail.length - 1)}><ArrowLeft size={14} />Back</button>
           <button type="button" className="btn" onClick={player.restart}><RotateCcw size={14} />Restart</button>
+          <label className="flex shrink-0 items-center gap-1.5 text-muted">
+            Start from
+            <select className="field w-36 py-1 text-ink" value={player.startId} onChange={(e) => player.startFrom(e.target.value)}>
+              {project.screens.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
           <nav aria-label="Visited screens" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
             {state.trail.map((id, i) => (
               <span key={i} className="flex shrink-0 items-center gap-1">

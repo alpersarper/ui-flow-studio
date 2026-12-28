@@ -1,13 +1,15 @@
-import { ChevronDown, CircleAlert, CircleCheck, Search, Trash2 } from 'lucide-react'
+import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, Search, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Archetype, Trait } from '@/model'
 import { LONG, formFields, submitLabel } from './content'
-import { Spinner } from './pieces'
+import { ActionChip, Spinner } from './pieces'
 import type { Mode } from './view'
 
 export interface ControlProps {
   archetype: Archetype
   label: string
+  note: string
+  onRetry?: () => void
   width: number
   height: number
   mode: Mode
@@ -27,21 +29,22 @@ function Invalid({ children }: { children: ReactNode }) {
 
 const Saving = () => <span className="shrink-0 text-xs text-muted">Saving…</span>
 
-function Form({ label, width, height, mode, disabled, optimistic }: ControlProps) {
+function Form({ label, note, width, height, mode, disabled, optimistic, onRetry }: ControlProps) {
   const invalid = mode === 'validation'
   const edited = mode === 'edited'
   const applied = mode === 'submitting' && optimistic
   const busy = mode === 'submitting' && !optimistic
-  const notice = mode === 'submit-error' ? 'Not sent. Your input is still here.' : mode === 'submit-success' ? 'Done.' : null
-  const fields = formFields(label)
+  const unknown = mode === 'submit-timeout'
+  const notice = mode === 'submit-error' ? 'Not sent. Your input is still here.' : unknown ? 'We do not know whether this went through.' : mode === 'submit-success' ? 'Done.' : null
+  const fields = formFields(label, note)
   const columns = width >= 640 && fields.length > 1 ? 2 : 1
   const rowH = invalid ? 76 : 60
-  const count = Math.min(fields.length, Math.max(1, Math.floor((height - (height >= 160 ? 100 : 56) - (notice ? 30 : 0)) / rowH)) * columns)
-  const Icon = mode === 'submit-success' ? CircleCheck : CircleAlert
+  const count = Math.min(fields.length, Math.max(1, Math.floor((height - (height >= 160 ? 100 : 56) - (notice ? (unknown ? 38 : 30) : 0)) / rowH)) * columns)
+  const Icon = mode === 'submit-success' ? CircleCheck : unknown ? CircleHelp : CircleAlert
   return (
     <div className="flex h-full w-full flex-col gap-2 overflow-hidden rounded-lg border border-line bg-surface p-3">
       {height >= 160 && <p className="shrink-0 truncate font-semibold">{label}</p>}
-      {notice && <p className="flex shrink-0 items-center gap-1.5 rounded-md border border-ink bg-sunken px-2 py-1 text-xs font-medium"><Icon size={14} className="shrink-0" aria-hidden /><span className="truncate">{notice}</span></p>}
+      {notice && <p className="flex shrink-0 items-center gap-1.5 rounded-md border border-ink bg-sunken px-2 py-1 text-xs font-medium"><Icon size={14} className="shrink-0" aria-hidden /><span className={`min-w-0 flex-1 ${unknown ? 'line-clamp-2' : 'truncate'}`}>{notice}</span>{unknown && <ActionChip onClick={onRetry}>Check again</ActionChip>}</p>}
       <div className="grid min-h-0 flex-1 content-start gap-x-3 gap-y-2 overflow-hidden" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
         {fields.slice(0, count).map(([name, value]) => (
           <div key={name} className="flex min-w-0 flex-col gap-0.5">
@@ -85,9 +88,10 @@ function Button({ label, mode, traits, disabled, optimistic }: ControlProps) {
   const busy = mode === 'submitting' && !optimistic
   return (
     <span className={`flex h-full w-full items-center justify-center gap-1.5 overflow-hidden rounded-md border px-2 text-[13px] font-medium ${primary ? 'border-ink bg-ink text-white' : 'border-line bg-surface'} ${disabled || busy ? 'opacity-45' : ''}`}>
-      {busy ? <Spinner /> : destructive && mode !== 'submit-success' && mode !== 'submit-error' ? <Trash2 size={14} className="shrink-0" aria-hidden /> : null}
+      {busy ? <Spinner /> : destructive && !mode.startsWith('submit-') ? <Trash2 size={14} className="shrink-0" aria-hidden /> : null}
       {mode === 'submit-success' && <CircleCheck size={14} className="shrink-0" aria-hidden />}
       {mode === 'submit-error' && <CircleAlert size={14} className="shrink-0" aria-hidden />}
+      {mode === 'submit-timeout' && <CircleHelp size={14} className="shrink-0" aria-hidden />}
       <span className="truncate">{mode === 'long' ? LONG : label}</span>
       {applied && <span className="shrink-0 text-xs font-normal opacity-75">Saving…</span>}
     </span>

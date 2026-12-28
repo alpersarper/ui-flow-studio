@@ -17,8 +17,13 @@
 | 13 | New, ekibin kataloğunu ve zaman standardını korur; New/Sample/Open geri alınabilir | Standart projeye değil ekibe ait | Her seferinde sıfırdan, onay kutusuyla | Çok düşük |
 | 14 | Component'ten çıkan koşulsuz ok "her zaman" demektir; ekranın kendisinden çıkan koşulsuz ok açık karardır | Tıklama zaten tetikleyicidir | Her ok için koşul zorunlu | Çok düşük |
 | 15 | Mevcut ekran görüntüleri pakete girer | Ajan bugünkü ekranı görmeden değişikliği yapamaz. Paketi paylaşan, görüntüyü de paylaştığını bilmeli | Yalnızca proje dosyasında tutmak | Çok düşük |
+| 16 | Cevap gelmeyen gönderim ayrı state: "Outcome unknown" | "Gönderilmedi" demek yanlış olabilir; istek ulaşmış olabilir | Submit failed içinde tutmak | Düşük |
+| 17 | Notlardaki sorular açık karar sayılır; editörde "Add a question" | Feature'a özgü boşlukları kural değil insan bilir | Ayrı bir soru modeli | Düşük |
+| 18 | Play'de "Start from" seçimi | Başka kapıdan girilen ekran (davet linki) oynatılamıyordu. Küçük de olsa yeni bir kontrol | Projenin başlangıç ekranını değiştirmek | Çok düşük |
 
 ## Bilerek yapılmayanlar
+- **Parça başına ayrı karar:** aynı ekranda iki listenin "Empty" hali tek kararda, iki satır olarak yazılıyor. Gerçek
+  çözüm veri modelini değiştirir; denemeden önce yapılmadı.
 - **Rakipleri denemek:** analiz satıcı sayfalarına dayanıyor; Figr ve Mowgli hesap açıp denenmedi.
 - **"Use standard for all" düğmesi duruyor:** hız için gerekli, ama okumadan geçmeyi de kolaylaştırıyor.
   Gerçek kullanımda herkes yalnızca buna basıyorsa ürün işe yaramıyor demektir.

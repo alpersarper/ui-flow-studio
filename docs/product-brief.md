@@ -1,5 +1,9 @@
 # UI Flow Studio: ürün özeti
 
+> **Uyarı, 2026-12-29:** İlk kullanıcı denemesinde (bir ajan, `docs/trial.md`) state listesi deneyimli bir
+> frontend geliştiriciye bildiğinin ötesinde kayda değer bir şey söylemedi. Aşağıdaki vaat bu yüzden kanıtlanmış değil.
+> Gerçek sınama: `docs/try-it.md`.
+
 Ham kaynak: `notes/idea.md`. Bu dosya 2026-12-28 gece koşusunda operator tarafından yazıldı.
 
 **Kitle:** Tasarımcısı az, kendi component kütüphanesi olan küçük ürün ekibindeki frontend
