@@ -1,42 +1,89 @@
 # UI Flow Studio
 
-Bir feature'ın happy path dışındaki kapsamını kod yazılmadan görünür kılar. Ekranları çiz, oklarla
-bağla; araç gereken state'leri nedeniyle çıkarır, karar verilmeyeni kırmızı gösterir, akışı gecikme
-ve hatalarla oynatır, sonucu bir geliştiricinin ya da ajanın uygulayacağı pakete çevirir.
+Make the scope of a feature visible before any code is written.
 
-## Çalıştır
+Draw the screens, connect them with arrows. The tool derives the states each
+screen needs (loading, empty, error, timeout, no access, ...) and says why,
+marks the ones nobody has decided in red, plays the flow with delays and
+failures, and turns the result into a packet a developer or a coding agent can
+implement from.
 
-```bash
-npm install && npm run dev
-```
+![Board: three screens of the "Refund an invoice" sample, with their states listed below each one and the undecided ones in red](docs/img/board.png)
 
-http://localhost:5180 açılır. İlk açılışta örnek proje gelir: "Refund an invoice".
+> **Status:** MVP prototype, built in one sprint. It runs and is covered by unit
+> and end-to-end tests, but the core promise is not proven: in the first trial
+> the state list told an experienced frontend developer little they did not
+> already know, and the value came from Play. See [docs/trial.md](docs/trial.md).
 
-## İki dakikalık tur
-
-1. **Board:** üç ekran, altlarında state'ler. Kırmızı ve kesik çizgili olana kimse karar vermemiş.
-2. **Refund form → Edit:** sağda her state'in nedeni ve üç seçenek (standart, kendi kuralımız, gerekmiyor).
-   Soldan bir component yerleştir; yeni state'ler hemen çıkar.
-3. **Play:** tablodan bir satıra tıkla, "Never answers" seç. Zaman çizelgesi kararsız state'e girince söyler.
-4. **Packet:** `spec.md`, `states.md`, `flow.json`, `components.md`, `acceptance.md`; zip olarak iner.
-
-## Kendi component'lerin
-
-Editörde sol altta **Export** ile katalog şablonunu indir, düzenle, **Import** ile yükle. State'ler
-component adından değil `traits` alanından çıkar (`loads-data`, `mutates`, `destructive`...).
-Önizleme genel component'lerle çizilir; gerçek kütüphanenin kodu yüklenmez.
-
-## Veri
-
-Sunucu yok. Proje bu tarayıcının IndexedDB'sinde durur; yedek ve paylaşım için **Download** / **Open**.
-
-## Doğrula
+## Run it
 
 ```bash
-npm run verify   # tip denetimi, birim testler, build, Playwright (kurulu Google Chrome gerekir)
+npm install
+npm run dev
 ```
 
-## Dokümanlar
+Opens on <http://localhost:5180>. The first run loads a sample project,
+"Refund an invoice". Tested on Node 22.
 
-`docs/product-brief.md`, `docs/mvp-plan.md`, `docs/decisions.md`, `docs/features/mvp.md`,
-`docs/review.md`, `docs/trial.md` (ilk kullanıcı denemesi), `docs/competitors.md`, `docs/try-it.md` (15 dakikalık deneme).
+## Two-minute tour
+
+1. **Board.** Three screens with their states underneath. Red with a dashed
+   outline means nobody has decided what happens there.
+2. **Refund form → Edit.** On the right, each state comes with its reason and
+   three answers: standard, our own rule, not needed. Place a component from the
+   left and the new states appear immediately.
+3. **Play.** Click a table row and pick "Never answers". The timeline tells you
+   when the flow enters an undecided state.
+4. **Packet.** `spec.md`, `states.md`, `flow.json`, `components.md` and
+   `acceptance.md`, downloaded as a zip.
+
+## Your own components
+
+In the editor, **Export** (bottom left) downloads the catalog template; edit it
+and load it back with **Import**. States are derived from a component's
+`traits` (`loads-data`, `mutates`, `destructive`, ...), not from its name. The
+preview is drawn with generic components; your library's code is never loaded.
+
+## Data
+
+There is no server. A project lives in this browser's IndexedDB. Use
+**Download** and **Open** to back it up or share it.
+
+## Verify
+
+```bash
+npm run verify   # typecheck, unit tests, build, Playwright
+```
+
+The end-to-end tests drive an installed Google Chrome.
+
+## How it is built
+
+React 19, TypeScript, Vite, Tailwind 4, Zustand, React Flow and Zod.
+
+```
+src/model/     project schema
+src/core/      scope analysis: pure, no React, no DOM, no store
+src/store/     project and UI state; every edit is one undoable action
+src/board/     the flow canvas
+src/editor/    screen editor and component catalog
+src/player/    Play: the flow with delays and failures
+src/packet/    the exported packet
+src/sample/    the "Refund an invoice" sample
+e2e/           Playwright tests
+```
+
+## Documents
+
+The documents are in Turkish.
+
+| File | What |
+| --- | --- |
+| [docs/product-brief.md](docs/product-brief.md) | Audience, problem, promise |
+| [docs/mvp-plan.md](docs/mvp-plan.md) | MVP scope and plan |
+| [docs/decisions.md](docs/decisions.md) | Decisions taken during the sprint |
+| [docs/features/mvp.md](docs/features/mvp.md) | Problem, system and verification for the MVP |
+| [docs/review.md](docs/review.md) | Independent review findings |
+| [docs/trial.md](docs/trial.md) | First-user trial |
+| [docs/competitors.md](docs/competitors.md) | Competitor notes |
+| [docs/try-it.md](docs/try-it.md) | A 15-minute trial guide |
