@@ -6,7 +6,7 @@
 - **Kim, hangi anda takılıyor?** Tasarımcısız ekipteki frontend geliştirici, feature toplantısında
   yalnızca happy path konuşulurken.
 - **Bugün ne yapıyor?** Ekran görüntüsünün üstüne Miro/Excalidraw'da çiziyor; state'leri aklında tutuyor.
-- **Nereden biliyoruz?** Alper'in kendi deneyimi (`notes/idea.md`, Köken). Başka ekipler: varsayım.
+- **Nereden biliyoruz?** Alper'in kendi deneyimi. Başka ekipler: varsayım.
 - **Başarı neye benzer?** Üç ekranlık bir akışta, kod yazılmadan, kararsız state sayısı görünür
   ve sıfıra indirilebilir.
 - **Kapsam dışı:** `docs/mvp-plan.md`, "MVP'de yok".

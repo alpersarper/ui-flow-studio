@@ -4,7 +4,7 @@
 > frontend geliştiriciye bildiğinin ötesinde kayda değer bir şey söylemedi. Aşağıdaki vaat bu yüzden kanıtlanmış değil.
 > Gerçek sınama: `docs/try-it.md`.
 
-Ham kaynak: `notes/idea.md`. Bu dosya 2026-12-28 gece koşusunda operator tarafından yazıldı.
+Bu dosya 2026-12-28 gece koşusunda operator tarafından yazıldı.
 
 **Kitle:** Tasarımcısı az, kendi component kütüphanesi olan küçük ürün ekibindeki frontend
 geliştirici. Aracı toplantıdan önce tek başına kullanabilmeli; ekibi ikna etmesi gerekmemeli.

@@ -87,3 +87,7 @@ The documents are in Turkish.
 | [docs/trial.md](docs/trial.md) | First-user trial |
 | [docs/competitors.md](docs/competitors.md) | Competitor notes |
 | [docs/try-it.md](docs/try-it.md) | A 15-minute trial guide |
+
+## License
+
+[MIT](LICENSE)
